@@ -1,0 +1,55 @@
+{
+  "version": 1,
+  "name": "agent-uses-computer",
+  "sources": [
+    {
+      "path": "./",
+      "description": "Project repo — thinking doc, inspirations, architecture, safety policy, recipes, and (later) Swift source",
+      "exclude": [
+        ".build/",
+        ".swiftpm/",
+        "DerivedData/",
+        "*.xcodeproj/",
+        "*.xcworkspace/",
+        "xcuserdata/",
+        "Knowledge/wiki/",
+        "node_modules/",
+        ".env",
+        ".env.local",
+        "docs/inspirations/images/"
+      ]
+    }
+  ],
+  "output": "Knowledge/wiki/",
+  "mode": "recommended",
+  "topic_hints": [
+    "vision-and-north-star",
+    "architecture-truth-loop",
+    "milestones-and-scope",
+    "recipes-and-verifiers",
+    "safety-and-permissions",
+    "voice-and-input",
+    "notch-and-ambient-status",
+    "capsule-and-floating-ui",
+    "completion-delight",
+    "observability-and-truth-card",
+    "metrics-and-success-rate",
+    "executors-claude-code-and-codex",
+    "inspirations-cua-prior-art",
+    "inspirations-interface-and-notch",
+    "open-questions-and-decisions",
+    "pawscript-lessons-applied",
+    "demo-script-and-clip"
+  ],
+  "article_sections": [
+    { "name": "Summary", "description": "Standalone briefing — what this topic is and why it matters right now", "required": true },
+    { "name": "Current State", "description": "What's locked, what's still being jammed on" },
+    { "name": "Architecture & Code", "description": "Relevant files, protocols, data flows. Link to source paths." },
+    { "name": "Inspirations", "description": "Prior art that shaped the thinking on this topic, with links" },
+    { "name": "Key Decisions", "description": "Locked decisions with rationale" },
+    { "name": "Open Questions", "description": "Unresolved threads, things to push on next" },
+    { "name": "Gotchas", "description": "Non-obvious traps, workarounds, things that broke unexpectedly" },
+    { "name": "Sources", "description": "Backlinks to all contributing source files", "required": true }
+  ],
+  "link_style": "obsidian"
+}

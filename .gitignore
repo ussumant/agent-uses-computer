@@ -1,0 +1,27 @@
+# Swift / SwiftPM
+.build/
+.swiftpm/
+Packages/
+*.xcodeproj/xcuserdata/
+*.xcworkspace/xcuserdata/
+DerivedData/
+
+# Xcode
+xcuserdata/
+*.xcuserstate
+
+# macOS
+.DS_Store
+
+# Env / secrets
+.env
+.env.local
+*.pem
+
+# Workspace runtime data
+~/MintAgent/
+workspace/
+
+# Editor
+.vscode/
+.idea/

@@ -1,0 +1,22 @@
+name: AgentUsesComputer
+options:
+  bundleIdPrefix: com.sumant
+targets:
+  AgentUsesComputer:
+    type: application
+    platform: macOS
+    deploymentTarget: "14.0"
+    sources:
+      - AgentUsesComputer
+      - ../cli/Sources/AgentCore
+    info:
+      path: AgentUsesComputer/Info.plist
+      properties:
+        CFBundleDisplayName: Agent Uses Computer
+        LSApplicationCategoryType: public.app-category.productivity
+        LSUIElement: true
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.sumant.AgentUsesComputer
+        PRODUCT_NAME: AgentUsesComputer
+        SWIFT_VERSION: 5.0

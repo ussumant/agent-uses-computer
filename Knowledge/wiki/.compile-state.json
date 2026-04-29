@@ -1,0 +1,42 @@
+{
+  "last_compiled": "2026-04-29",
+  "compile_revision": "r2",
+  "topics": [
+    "vision-and-north-star",
+    "architecture-truth-loop",
+    "milestones-and-scope",
+    "recipes-and-verifiers",
+    "safety-and-permissions",
+    "voice-and-input",
+    "notch-and-ambient-status",
+    "capsule-and-floating-ui",
+    "executors-claude-code-and-codex",
+    "completion-delight",
+    "observability-and-truth-card",
+    "metrics-and-success-rate",
+    "pawscript-lessons-applied",
+    "inspirations-cua-prior-art",
+    "inspirations-interface-and-notch",
+    "open-questions-and-decisions",
+    "user-story-and-flow"
+  ],
+  "superseded_topics": [
+    "capsule-and-floating-ui"
+  ],
+  "concepts": [
+    "truth-over-claims",
+    "protocols-as-time-travel",
+    "three-layers-of-attention"
+  ],
+  "source_locations": [
+    "./README.md",
+    "./CLAUDE.md",
+    "./docs/THINKING.md",
+    "./docs/INSPIRATIONS.md",
+    "./docs/SAFETY.md",
+    "./docs/ARCHITECTURE.md",
+    "./docs/DEMO_SCRIPT.md",
+    "./docs/research/codex-vs-claude-cowork.md"
+  ],
+  "total_sources_scanned": 8
+}
