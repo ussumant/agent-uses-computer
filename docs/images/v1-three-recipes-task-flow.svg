@@ -1,0 +1,170 @@
+<svg width="1600" height="1120" viewBox="0 0 1600 1120" fill="none" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="title desc">
+  <title id="title">Agent Uses Computer three recipe task flow</title>
+  <desc id="desc">Architecture diagram showing how three assignment prompts move through AgentPanelModel, AgentRunner, deterministic recipes, native actions, verification, and Truth Card output.</desc>
+  <defs>
+    <style>
+      .bg { fill: #fbfaf7; }
+      .ink { stroke: #1f2328; stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
+      .thin { stroke-width: 2; }
+      .dash { stroke-dasharray: 9 8; }
+      .panel { fill: #ffffff; }
+      .blue { fill: #e8f2ff; }
+      .green { fill: #e9f8ee; }
+      .yellow { fill: #fff6d9; }
+      .pink { fill: #ffecec; }
+      .purple { fill: #f1ebff; }
+      .gray { fill: #f2f2ef; }
+      .text { fill: #1f2328; font-family: "Comic Sans MS", "Bradley Hand", "Helvetica Neue", Arial, sans-serif; font-size: 24px; font-weight: 700; }
+      .small { font-size: 18px; font-weight: 600; }
+      .tiny { font-size: 15px; font-weight: 600; }
+      .muted { fill: #5d646b; }
+      .accent { fill: #0969da; }
+      .ok { fill: #1a7f37; }
+      .warn { fill: #9a6700; }
+      .fail { fill: #cf222e; }
+    </style>
+    <marker id="arrow" markerWidth="14" markerHeight="14" refX="12" refY="7" orient="auto" markerUnits="strokeWidth">
+      <path d="M2 2 L12 7 L2 12" fill="none" class="ink thin"/>
+    </marker>
+  </defs>
+
+  <rect class="bg" width="1600" height="1120"/>
+  <text x="64" y="58" class="text" style="font-size:34px">Agent Uses Computer: V1 Assignment Task Completion Flow</text>
+  <text x="64" y="92" class="text small muted">Repo-grounded view for the three required prompts. Execution is deterministic, allowlisted, and verifier-backed.</text>
+
+  <!-- Top shared spine -->
+  <rect x="62" y="130" width="226" height="112" rx="18" class="panel ink"/>
+  <text x="86" y="168" class="text">User prompt</text>
+  <text x="86" y="198" class="text small muted">Full panel or</text>
+  <text x="86" y="224" class="text small muted">floating bar</text>
+
+  <path d="M290 186 C324 186 332 186 365 186" class="ink" marker-end="url(#arrow)"/>
+
+  <rect x="370" y="130" width="260" height="112" rx="18" class="blue ink"/>
+  <text x="394" y="166" class="text">AgentPanelModel</text>
+  <text x="394" y="198" class="text small muted">submitPrompt()</text>
+  <text x="394" y="224" class="text small muted">prepare in background</text>
+
+  <path d="M632 186 C666 186 674 186 707 186" class="ink" marker-end="url(#arrow)"/>
+
+  <rect x="712" y="130" width="250" height="112" rx="18" class="purple ink"/>
+  <text x="736" y="166" class="text">AgentRunner.prepare</text>
+  <text x="736" y="198" class="text small muted">unsafe gate</text>
+  <text x="736" y="224" class="text small muted">recipe registry</text>
+
+  <path d="M964 186 C998 186 1006 186 1039 186" class="ink" marker-end="url(#arrow)"/>
+
+  <polygon points="1108,122 1254,186 1108,250 962,186" class="yellow ink"/>
+  <text x="1026" y="178" class="text small">Clear + safe?</text>
+  <text x="1042" y="207" class="text tiny muted">PathPolicy + slots</text>
+
+  <path d="M1256 186 C1290 186 1298 186 1331 186" class="ink" marker-end="url(#arrow)"/>
+
+  <rect x="1336" y="130" width="206" height="112" rx="18" class="green ink"/>
+  <text x="1360" y="166" class="text">PreparedTask</text>
+  <text x="1360" y="198" class="text small muted">Intent + Plan</text>
+  <text x="1360" y="224" class="text small muted">stage labels</text>
+
+  <path d="M1108 250 C1108 286 1026 286 1026 320" class="ink dash" marker-end="url(#arrow)"/>
+  <rect x="862" y="320" width="328" height="82" rx="16" class="pink ink"/>
+  <text x="890" y="354" class="text small">If missing or ambiguous</text>
+  <text x="890" y="382" class="text tiny muted">Inline clarification. Run disabled.</text>
+
+  <!-- Recipe lanes container -->
+  <text x="64" y="302" class="text" style="font-size:28px">Recipe lanes after Run</text>
+  <text x="64" y="332" class="text small muted">All writes go to ~/AgentUsesComputer/Outputs or task workspace. Verifier decides completion.</text>
+
+  <!-- Lane 1 -->
+  <rect x="58" y="372" width="468" height="484" rx="24" class="panel ink"/>
+  <rect x="82" y="400" width="420" height="74" rx="18" class="blue ink"/>
+  <text x="108" y="432" class="text">1. LargestFilesZip</text>
+  <text x="108" y="458" class="text tiny muted">"Find the 3 largest files in &lt;folder&gt; and zip them"</text>
+
+  <rect x="104" y="510" width="376" height="68" rx="14" class="gray ink thin"/>
+  <text x="128" y="540" class="text small">prepare()</text>
+  <text x="128" y="566" class="text tiny muted">resolve folder + count, scan regular files</text>
+  <path d="M292 580 L292 620" class="ink thin" marker-end="url(#arrow)"/>
+
+  <rect x="104" y="624" width="376" height="76" rx="14" class="yellow ink thin"/>
+  <text x="128" y="654" class="text small">Native action</text>
+  <text x="128" y="681" class="text tiny muted">/usr/bin/zip -0 -q output.zip selected files</text>
+  <path d="M292 704 L292 744" class="ink thin" marker-end="url(#arrow)"/>
+
+  <rect x="104" y="748" width="376" height="76" rx="14" class="green ink thin"/>
+  <text x="128" y="778" class="text small">verifyArchive()</text>
+  <text x="128" y="805" class="text tiny muted">/usr/bin/unzip -Z1, exact N entries match</text>
+
+  <!-- Lane 2 -->
+  <rect x="566" y="372" width="468" height="484" rx="24" class="panel ink"/>
+  <rect x="590" y="400" width="420" height="74" rx="18" class="purple ink"/>
+  <text x="616" y="432" class="text">2. DocxToPdf</text>
+  <text x="616" y="458" class="text tiny muted">"Convert all .docx -&gt; .pdf in &lt;folder&gt;"</text>
+
+  <rect x="612" y="510" width="376" height="68" rx="14" class="gray ink thin"/>
+  <text x="636" y="540" class="text small">prepare()</text>
+  <text x="636" y="566" class="text tiny muted">folder + direct .docx files, output directory</text>
+  <path d="M800 580 L800 620" class="ink thin" marker-end="url(#arrow)"/>
+
+  <rect x="612" y="624" width="376" height="76" rx="14" class="yellow ink thin"/>
+  <text x="636" y="654" class="text small">DocConverter</text>
+  <text x="636" y="681" class="text tiny muted">LibreOffice soffice headless OR mock mode</text>
+  <path d="M800 704 L800 744" class="ink thin" marker-end="url(#arrow)"/>
+
+  <rect x="612" y="748" width="376" height="76" rx="14" class="green ink thin"/>
+  <text x="636" y="778" class="text small">verifyPDFs()</text>
+  <text x="636" y="805" class="text tiny muted">one PDF per DOCX, non-empty, starts %PDF</text>
+
+  <!-- Lane 3 -->
+  <rect x="1074" y="372" width="468" height="484" rx="24" class="panel ink"/>
+  <rect x="1098" y="400" width="420" height="74" rx="18" class="green ink"/>
+  <text x="1124" y="432" class="text">3. HackerNewsToMarkdown</text>
+  <text x="1124" y="458" class="text tiny muted">"Open Hacker News, grab top 5 headlines, save Markdown"</text>
+
+  <rect x="1120" y="510" width="376" height="68" rx="14" class="gray ink thin"/>
+  <text x="1144" y="540" class="text small">prepare()</text>
+  <text x="1144" y="566" class="text tiny muted">HN intent + count + output markdown path</text>
+  <path d="M1308 580 L1308 620" class="ink thin" marker-end="url(#arrow)"/>
+
+  <rect x="1120" y="624" width="376" height="76" rx="14" class="yellow ink thin"/>
+  <text x="1144" y="654" class="text small">Native + network actions</text>
+  <text x="1144" y="681" class="text tiny muted">open news.ycombinator.com + Firebase API</text>
+  <path d="M1308 704 L1308 744" class="ink thin" marker-end="url(#arrow)"/>
+
+  <rect x="1120" y="748" width="376" height="76" rx="14" class="green ink thin"/>
+  <text x="1144" y="778" class="text small">verifyMarkdown()</text>
+  <text x="1144" y="805" class="text tiny muted">exact N Markdown links, valid http URLs</text>
+
+  <!-- Shared output proof spine -->
+  <path d="M292 826 C292 900 618 900 782 900" class="ink" marker-end="url(#arrow)"/>
+  <path d="M800 826 C800 866 800 874 800 900" class="ink" marker-end="url(#arrow)"/>
+  <path d="M1308 826 C1308 900 982 900 818 900" class="ink" marker-end="url(#arrow)"/>
+
+  <rect x="560" y="892" width="480" height="98" rx="20" class="blue ink"/>
+  <text x="592" y="930" class="text">TaskEvent stream</text>
+  <text x="592" y="958" class="text small muted">started, stageChanged, progress, verificationPassed, completed</text>
+  <text x="592" y="982" class="text tiny muted">Truth Strip checklist updates live from stageLabels</text>
+
+  <path d="M1044 940 C1082 940 1090 940 1126 940" class="ink" marker-end="url(#arrow)"/>
+
+  <rect x="1132" y="892" width="410" height="98" rx="20" class="green ink"/>
+  <text x="1162" y="930" class="text">Truth Card + Run History</text>
+  <text x="1162" y="958" class="text small muted">TaskRunSummary records prompt, inputs, outputs, verifier proof</text>
+  <text x="1162" y="982" class="text tiny muted">Reveal in Finder for file artifacts</text>
+
+  <!-- Safety rail -->
+  <rect x="58" y="892" width="430" height="176" rx="22" class="pink ink"/>
+  <text x="88" y="930" class="text">Safety rail</text>
+  <text x="88" y="962" class="text small">- reject unsafe/open-ended prompts</text>
+  <text x="88" y="990" class="text small">- readable folders checked by PathPolicy</text>
+  <text x="88" y="1018" class="text small">- writes only to managed outputs/workspaces</text>
+  <text x="88" y="1046" class="text small">- Run disabled for clarification tasks</text>
+
+  <!-- Optimization callouts -->
+  <rect x="556" y="1016" width="986" height="74" rx="18" class="yellow ink"/>
+  <text x="586" y="1048" class="text small">Optimization points:</text>
+  <text x="792" y="1048" class="text tiny muted">1. pass resolved slots into recipes</text>
+  <text x="1052" y="1048" class="text tiny muted">2. top-N heap for scans</text>
+  <text x="1260" y="1048" class="text tiny muted">3. cancellation/progress in long actions</text>
+  <text x="792" y="1074" class="text tiny muted">4. clearer LibreOffice/mock diagnostics</text>
+  <text x="1104" y="1074" class="text tiny muted">5. isolate network timing in HN demos/tests</text>
+</svg>

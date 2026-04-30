@@ -8,6 +8,53 @@ It does not allow Claude Code, Codex, arbitrary shell commands, or open-ended GU
 
 ![Agent Uses Computer V1 architecture](docs/images/agent-uses-computer-v1-excalidraw.png)
 
+## Task flow example
+
+This is the shared architecture for the three assignment recipes:
+
+```text
+find the 3 largest files in <folder> and zip them
+convert all .docx to .pdf in <folder>
+open Hacker News, grab the top 5 headlines, save to a Markdown file
+```
+
+![Three assignment recipe task flows](docs/images/v1-three-recipes-task-flow.svg)
+
+The three flows share the same spine: the full panel or floating bar captures the prompt, `AgentPanelModel.submitPrompt()` sends it into `AgentRunner.prepare`, `PathPolicy` and deterministic prompt understanding resolve safe inputs, and the recipe registry creates a `PreparedTask` with stage labels, expected outputs, safety notes, and verifier expectations. Run execution then streams `TaskEvent` updates into the Truth Strip, and `TaskRunSummary` records the final verifier proof for the Truth Card and run history.
+
+Confirmed current behavior:
+
+- `LargestFilesZip` recursively scans regular files, selects the N largest files, writes a zip archive under managed outputs, and verifies exact archive entries with `unzip -Z1`.
+- `DocxToPdf` finds `.docx` files directly inside the folder, converts through LibreOffice `soffice` or documented mock mode, and verifies each output PDF is non-empty with a `%PDF` header.
+- `HackerNewsToMarkdown` opens Hacker News for visible demo feedback, fetches top stories through the Hacker News Firebase API, writes Markdown links, and verifies the expected link count and URLs.
+
+Optimization points:
+
+- Pass resolved slots from deterministic prompt understanding into recipes so folder/count parsing happens once.
+- Use a bounded top-N heap during large folder scans instead of sorting every file.
+- Add cancellation checks and finer progress events inside long scans, zip creation, and conversion loops.
+- Surface LibreOffice versus mock conversion diagnostics directly in the Intent + Plan card.
+- Keep Hacker News network timing isolated in tests and demos with fixtures or cached smoke data.
+
+This is the current happy path for:
+
+```text
+can you zip the largest 2 files in cua-test folder in desktop?
+```
+
+![Task flow for zipping the largest files](docs/images/task-flow-largest-files-zip.png)
+
+In this flow, the floating bar or full panel captures the prompt, `AgentPanelModel.submitPrompt` sends it through `AgentRunner.prepare`, and the deterministic safety/understanding layer resolves `~/Desktop/cua-test`. If the folder is ambiguous, the app asks for one inline clarification instead of guessing. If it is clear, `LargestFilesZipRecipe.prepare` creates a `PreparedTask` with `count=2`, output path, selected files, and stage labels. Execution then streams `Scan files -> Create zip -> Verify archive`; the verifier inspects the zip with `unzip -Z1` before the Truth Card and run history mark the task complete.
+
+Optimization points from this flow:
+
+- Pass resolved slots into recipes so folder/count parsing happens once.
+- Use a bounded top-N heap during file scans instead of sorting every file.
+- Add cancellation checks inside long scans and zip creation.
+- Emit live scanned-file progress so large folders do not feel stuck.
+- Cache recent folder candidates for retries and clarification choices.
+- Split understanding confidence from execution confidence in the UI.
+
 ## What V1 does
 
 Supported prompt shapes:
@@ -84,13 +131,13 @@ After launch, click the menu-bar sparkle icon for the full panel, or press **Con
 - Xcode command line tools
 - [XcodeGen](https://github.com/yonaskolb/XcodeGen) if regenerating the project from `app/project.yml`
 - Optional: `OPENAI_API_KEY` for structured OpenAI fallback planning.
-- LibreOffice for real `.docx` to `.pdf` conversion:
+- Optional: LibreOffice for real `.docx` to `.pdf` conversion:
 
 ```bash
 brew install --cask libreoffice
 ```
 
-For a demo-only document-conversion mock, launch the app with:
+If LibreOffice is not installed, the app automatically uses the documented mock converter allowed by the assignment. The Intent + Plan card and header label it as `DOCX Mock`, and the generated PDFs are demo placeholders that pass the verifier but are not true rendered documents. To force mock mode even when LibreOffice is installed, launch with:
 
 ```bash
 ./script/build_and_run.sh --demo
@@ -103,7 +150,7 @@ For a demo-only document-conversion mock, launch the app with:
 | Largest files / DOCX folders | Read access to the folder named in the prompt. The folder must be in Settings > Safety Whitelist. Defaults include Desktop, Documents, Downloads, and managed demo outputs. | Yes, if using those folders |
 | Managed outputs | Write access to `~/AgentUsesComputer/Outputs/`. | Yes |
 | Hacker News | Network access. | Yes |
-| DOCX to PDF | LibreOffice, or demo mode mock converter. | Yes |
+| DOCX to PDF | LibreOffice for real conversion, or the documented mock fallback when LibreOffice is unavailable. | Yes |
 | Optional app control / OCR | Accessibility, Automation, Screen Recording, Spotify, or local CLI understanding connectors only when you explicitly demo advanced capability packs. | No |
 
 macOS grants protected folder permissions at first use. The core setup keeps this minimal: file recipes read only the folder in the prompt, and all writes stay under managed outputs/workspaces. Advanced permissions are not part of the assignment happy path.
@@ -186,7 +233,7 @@ convert all .docx to .pdf in "<demo-docx-folder>"
 open Hacker News, grab the top 5 headlines, save to a Markdown file
 ```
 
-For the DOCX demo with placeholder files, launch the app in mock mode:
+For the DOCX demo with placeholder files, normal launch is enough when LibreOffice is missing. To force mock mode explicitly:
 
 ```bash
 ./script/build_and_run.sh --demo
@@ -194,7 +241,7 @@ For the DOCX demo with placeholder files, launch the app in mock mode:
 
 ## Troubleshooting
 
-- **DOCX conversion warning:** install LibreOffice or launch with `./script/build_and_run.sh --demo-verify`.
+- **DOCX conversion is mocked:** install LibreOffice for real rendering. Without LibreOffice, the app intentionally uses the assignment-approved mock fallback and labels it as `DOCX Mock`.
 - **Need to share diagnostics:** open **Settings** and click **Copy Diagnostics**. It copies permission-flow states and Doctor checks to the clipboard.
 - **Typed folder fails:** use a real readable folder path or grant Files and Folders access in System Settings.
 - **Folder not in whitelist:** open **Settings** > **Safety Whitelist**, click **Add Folder**, and run the prompt again.

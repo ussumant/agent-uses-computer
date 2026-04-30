@@ -66,21 +66,19 @@ public struct MediaPlaybackRecipe: Recipe {
             try context.spotifyAppClient.playTrack(uri: trackURI)
         }
 
-        try await Task.sleep(nanoseconds: 800_000_000)
-
         emit(TaskEvent(
             kind: .stageChanged,
             stage: "Verify playback",
             message: "Checking Spotify player state",
             progress: 0.86
         ))
-        let playback = try context.spotifyAppClient.currentPlayback()
-        try verify(
-            playback: playback,
+        let playback = try await waitForVerifiedPlayback(
+            context: context,
             expectedURI: trackURI,
             expectedName: trackName,
             expectedArtist: trackArtist,
-            allowFuzzyQueryMatch: usesLocalSearch
+            allowFuzzyQueryMatch: usesLocalSearch,
+            emit: emit
         )
 
         let displayName = playback.artist.isEmpty ? playback.trackName : "\(playback.trackName) by \(playback.artist)"
@@ -92,6 +90,55 @@ public struct MediaPlaybackRecipe: Recipe {
         ))
 
         return []
+    }
+
+    private func waitForVerifiedPlayback(
+        context: AgentContext,
+        expectedURI: String,
+        expectedName: String,
+        expectedArtist: String,
+        allowFuzzyQueryMatch: Bool,
+        emit: @escaping (TaskEvent) -> Void
+    ) async throws -> SpotifyPlaybackState {
+        let maxAttempts = 10
+        let intervalNanoseconds: UInt64 = 500_000_000
+        var lastError: Error?
+        var lastPlayback: SpotifyPlaybackState?
+
+        for attempt in 1...maxAttempts {
+            let playback = try context.spotifyAppClient.currentPlayback()
+            lastPlayback = playback
+
+            do {
+                try verify(
+                    playback: playback,
+                    expectedURI: expectedURI,
+                    expectedName: expectedName,
+                    expectedArtist: expectedArtist,
+                    allowFuzzyQueryMatch: allowFuzzyQueryMatch
+                )
+                return playback
+            } catch {
+                lastError = error
+                if attempt < maxAttempts {
+                    emit(TaskEvent(
+                        kind: .log,
+                        stage: "Verify playback",
+                        message: "Spotify is still settling; retrying verification (\(attempt)/\(maxAttempts)).",
+                        progress: min(0.86 + (Double(attempt) * 0.012), 0.98)
+                    ))
+                    try await Task.sleep(nanoseconds: intervalNanoseconds)
+                }
+            }
+        }
+
+        if let lastError {
+            throw lastError
+        }
+
+        throw AgentError.verificationFailed(
+            "Spotify playback could not be verified. Last state was \(lastPlayback?.playerState ?? "unknown")."
+        )
     }
 
     private func verify(

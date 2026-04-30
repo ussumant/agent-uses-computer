@@ -130,13 +130,13 @@ The `.docx` to `.pdf` recipe requires LibreOffice:
 brew install --cask libreoffice
 ```
 
-If LibreOffice is missing, plan validation warns the user and execution fails with an install message. Demo/test mode can be enabled with:
+If LibreOffice is missing, the live app automatically falls back to the documented mock converter allowed by the assignment. The plan and UI label this as mock conversion. Demo/test mode can also be forced with:
 
 ```bash
 AGENT_USES_COMPUTER_MOCK_DOC_CONVERSION=1
 ```
 
-Mock mode writes minimal PDF-shaped files and is not a real document conversion path.
+Mock mode writes minimal PDF-shaped files and is not a real document conversion path. It exists only to demonstrate the plan -> act -> verify loop when Word/LibreOffice is unavailable.
 
 ## Out of scope
 

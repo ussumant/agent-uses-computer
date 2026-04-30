@@ -265,14 +265,14 @@ public struct DynamicFileWorkflowRecipe: Recipe {
         let entries = files.map(\.relativePath)
         let result = try ProcessRunner.run(
             "/usr/bin/zip",
-            arguments: ["-0", "-q", output.path] + entries,
+            arguments: ["-9", "-q", output.path] + entries,
             currentDirectory: folder
         )
         guard result.terminationStatus == 0 else {
             throw AgentError.executionFailed("zip failed: \(result.standardError.isEmpty ? result.standardOutput : result.standardError)")
         }
 
-        try verifyArchive(output, expectedEntries: entries)
+        _ = try verifyArchive(output, expectedEntries: entries)
         return output
     }
 
@@ -340,7 +340,7 @@ public struct DynamicFileWorkflowRecipe: Recipe {
         }
     }
 
-    private func verifyArchive(_ archive: URL, expectedEntries: [String]) throws {
+    private func verifyArchive(_ archive: URL, expectedEntries: [String]) throws -> CompressionSummary {
         let result = try ProcessRunner.run("/usr/bin/unzip", arguments: ["-Z1", archive.path])
         guard result.terminationStatus == 0 else {
             throw AgentError.verificationFailed("Could not inspect archive: \(result.standardError)")
@@ -354,6 +354,56 @@ public struct DynamicFileWorkflowRecipe: Recipe {
         guard Set(actualEntries) == Set(expectedEntries) else {
             throw AgentError.verificationFailed("Archive entries did not match selected files.")
         }
+
+        let integrity = try ProcessRunner.run("/usr/bin/unzip", arguments: ["-tqq", archive.path])
+        guard integrity.terminationStatus == 0 else {
+            throw AgentError.verificationFailed("Archive integrity check failed: \(integrity.standardError)")
+        }
+
+        return try compressionSummary(for: archive, expectedEntries: expectedEntries)
+    }
+
+    private func compressionSummary(for archive: URL, expectedEntries: [String]) throws -> CompressionSummary {
+        let result = try ProcessRunner.run("/usr/bin/unzip", arguments: ["-lv", archive.path])
+        guard result.terminationStatus == 0 else {
+            throw AgentError.verificationFailed("Could not inspect archive compression: \(result.standardError)")
+        }
+
+        let entries = parseCompressionEntries(from: result.standardOutput)
+            .filter { expectedEntries.contains($0.name) }
+        guard entries.count == expectedEntries.count else {
+            throw AgentError.verificationFailed("Could not read compression stats for every archive entry.")
+        }
+
+        let originalBytes = entries.reduce(0) { $0 + $1.uncompressedSize }
+        let compressedBytes = entries.reduce(0) { $0 + $1.compressedSize }
+        let deflatedCount = entries.filter { $0.method.lowercased().hasPrefix("defl") }.count
+        return CompressionSummary(
+            originalBytes: originalBytes,
+            compressedBytes: compressedBytes,
+            deflatedCount: deflatedCount,
+            entryCount: entries.count
+        )
+    }
+
+    private func parseCompressionEntries(from output: String) -> [CompressionEntry] {
+        output
+            .split(separator: "\n")
+            .compactMap { line -> CompressionEntry? in
+                let parts = line.split(separator: " ", omittingEmptySubsequences: true).map(String.init)
+                guard parts.count >= 8,
+                      let uncompressedSize = Int(parts[0]),
+                      parts[3].hasSuffix("%"),
+                      let compressedSize = Int(parts[2]) else {
+                    return nil
+                }
+                return CompressionEntry(
+                    name: parts.dropFirst(7).joined(separator: " "),
+                    method: parts[1],
+                    uncompressedSize: uncompressedSize,
+                    compressedSize: compressedSize
+                )
+            }
     }
 
     private func relativePath(from folder: URL, to fileURL: URL) -> String {
@@ -388,5 +438,19 @@ public struct DynamicFileWorkflowRecipe: Recipe {
         var displayExtension: String {
             fileExtension.isEmpty ? "(none)" : ".\(fileExtension)"
         }
+    }
+
+    private struct CompressionEntry {
+        let name: String
+        let method: String
+        let uncompressedSize: Int
+        let compressedSize: Int
+    }
+
+    private struct CompressionSummary {
+        let originalBytes: Int
+        let compressedBytes: Int
+        let deflatedCount: Int
+        let entryCount: Int
     }
 }

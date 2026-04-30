@@ -69,11 +69,15 @@ public struct AgentContext {
         let outputRoot = root.appendingPathComponent("Outputs", isDirectory: true)
         let mockDocuments = ProcessInfo.processInfo.environment["AGENT_USES_COMPUTER_MOCK_DOC_CONVERSION"] == "1"
             || ProcessInfo.processInfo.arguments.contains("--demo-mode")
+        let libreOfficeConverter = LibreOfficeDocConverter()
+        let docConverter: any DocConverter = mockDocuments || !libreOfficeConverter.isAvailable
+            ? MockDocConverter()
+            : libreOfficeConverter
 
         return AgentContext(
             workspaceRoot: root.appendingPathComponent("workspace", isDirectory: true),
             outputRoot: outputRoot,
-            docConverter: mockDocuments ? MockDocConverter() : LibreOfficeDocConverter(),
+            docConverter: docConverter,
             hackerNewsClient: LiveHackerNewsClient(),
             urlPresenter: LiveURLPresenter(),
             spotifyCatalogResolver: LiveSpotifyCatalogResolver(),

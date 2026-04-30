@@ -89,7 +89,7 @@ public struct Doctor {
             name: "DOCX to PDF converter",
             status: context.docConverter.isAvailable ? .passed : .warning,
             message: context.docConverter.isAvailable
-                ? "\(context.docConverter.modeDescription) is available."
+                ? docConverterMessage()
                 : "LibreOffice is missing. Install it or launch with AGENT_USES_COMPUTER_MOCK_DOC_CONVERSION=1 for demo mode."
         ))
 
@@ -98,6 +98,13 @@ public struct Doctor {
         }
 
         return DoctorReport(generatedAt: context.dateProvider(), checks: checks)
+    }
+
+    private func docConverterMessage() -> String {
+        if context.docConverter.modeDescription.localizedCaseInsensitiveContains("mock") {
+            return "Documented mock PDF converter is available. LibreOffice is not required for the assignment demo, but outputs are demo PDFs."
+        }
+        return "\(context.docConverter.modeDescription) is available."
     }
 
     private func advancedCapabilityChecks() -> [DoctorCheck] {

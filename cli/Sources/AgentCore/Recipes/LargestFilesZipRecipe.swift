@@ -61,7 +61,7 @@ public struct LargestFilesZipRecipe: Recipe {
             dryRunSummary: selected.map { "\($0.relativePath) (\(ByteCountFormatter.string(fromByteCount: Int64($0.size), countStyle: .file)))" },
             safetyWarnings: [
                 "Will write one zip archive under \(context.outputRoot.path).",
-                "Uses zip store mode for speed, so very large files may not shrink much."
+                "Uses Info-ZIP Deflate compression; already-compressed media may not shrink much."
             ],
             stageLabels: ["Scan files", "Create zip", "Verify archive"],
             metadata: [
@@ -103,12 +103,12 @@ public struct LargestFilesZipRecipe: Recipe {
         emit(TaskEvent(
             kind: .stageChanged,
             stage: "Create zip",
-            message: "Storing \(expectedEntries.count) files in \(archive.lastPathComponent)",
+            message: "Compressing \(expectedEntries.count) files into \(archive.lastPathComponent)",
             progress: 0.5
         ))
         let result = try ProcessRunner.run(
             "/usr/bin/zip",
-            arguments: ["-0", "-q", archive.path] + expectedEntries,
+            arguments: ["-9", "-q", archive.path] + expectedEntries,
             currentDirectory: folder
         )
         guard result.terminationStatus == 0 else {
@@ -116,12 +116,12 @@ public struct LargestFilesZipRecipe: Recipe {
         }
 
         emit(TaskEvent(kind: .stageChanged, stage: "Verify archive", message: "Checking archive contents", progress: 0.8))
-        try verifyArchive(archive, expectedEntries: expectedEntries)
+        let compression = try verifyArchive(archive, expectedEntries: expectedEntries)
 
         emit(TaskEvent(
             kind: .verificationPassed,
             stage: "Verify archive",
-            message: "Verified \(expectedEntries.count) archive entries",
+            message: "Verified \(expectedEntries.count) archive entries; \(compression.summary)",
             progress: 1.0,
             artifactPaths: [archive]
         ))
@@ -170,7 +170,7 @@ public struct LargestFilesZipRecipe: Recipe {
         return String(filePath.dropFirst(prefix.count))
     }
 
-    private func verifyArchive(_ archive: URL, expectedEntries: [String]) throws {
+    private func verifyArchive(_ archive: URL, expectedEntries: [String]) throws -> CompressionSummary {
         guard FileManager.default.fileExists(atPath: archive.path) else {
             throw AgentError.verificationFailed("Archive was not created: \(archive.path)")
         }
@@ -192,11 +192,84 @@ public struct LargestFilesZipRecipe: Recipe {
         guard Set(actualEntries) == Set(expectedEntries) else {
             throw AgentError.verificationFailed("Archive entries did not match the dry-run selection.")
         }
+
+        let integrity = try ProcessRunner.run("/usr/bin/unzip", arguments: ["-tqq", archive.path])
+        guard integrity.terminationStatus == 0 else {
+            throw AgentError.verificationFailed("Archive integrity check failed: \(integrity.standardError)")
+        }
+
+        return try compressionSummary(for: archive, expectedEntries: expectedEntries)
+    }
+
+    private func compressionSummary(for archive: URL, expectedEntries: [String]) throws -> CompressionSummary {
+        let result = try ProcessRunner.run("/usr/bin/unzip", arguments: ["-lv", archive.path])
+        guard result.terminationStatus == 0 else {
+            throw AgentError.verificationFailed("Could not inspect archive compression: \(result.standardError)")
+        }
+
+        let entries = parseCompressionEntries(from: result.standardOutput)
+            .filter { expectedEntries.contains($0.name) }
+        guard entries.count == expectedEntries.count else {
+            throw AgentError.verificationFailed("Could not read compression stats for every archive entry.")
+        }
+
+        let originalBytes = entries.reduce(0) { $0 + $1.uncompressedSize }
+        let compressedBytes = entries.reduce(0) { $0 + $1.compressedSize }
+        let deflatedCount = entries.filter { $0.method.lowercased().hasPrefix("defl") }.count
+        return CompressionSummary(
+            originalBytes: originalBytes,
+            compressedBytes: compressedBytes,
+            deflatedCount: deflatedCount,
+            entryCount: entries.count
+        )
+    }
+
+    private func parseCompressionEntries(from output: String) -> [CompressionEntry] {
+        output
+            .split(separator: "\n")
+            .compactMap { line -> CompressionEntry? in
+                let parts = line.split(separator: " ", omittingEmptySubsequences: true).map(String.init)
+                guard parts.count >= 8,
+                      let uncompressedSize = Int(parts[0]),
+                      parts[3].hasSuffix("%"),
+                      let compressedSize = Int(parts[2]) else {
+                    return nil
+                }
+                return CompressionEntry(
+                    name: parts.dropFirst(7).joined(separator: " "),
+                    method: parts[1],
+                    uncompressedSize: uncompressedSize,
+                    compressedSize: compressedSize
+                )
+            }
     }
 
     private struct FileCandidate {
         let url: URL
         let relativePath: String
         let size: Int
+    }
+
+    private struct CompressionEntry {
+        let name: String
+        let method: String
+        let uncompressedSize: Int
+        let compressedSize: Int
+    }
+
+    private struct CompressionSummary {
+        let originalBytes: Int
+        let compressedBytes: Int
+        let deflatedCount: Int
+        let entryCount: Int
+
+        var summary: String {
+            guard originalBytes > 0 else {
+                return "compression stats unavailable"
+            }
+            let saved = max(0, originalBytes - compressedBytes)
+            let percent = Int((Double(saved) / Double(originalBytes) * 100).rounded())
+            return "\(deflatedCount)/\(entryCount) entries deflated, \(percent)% smaller payload"
+        }
     }
 }

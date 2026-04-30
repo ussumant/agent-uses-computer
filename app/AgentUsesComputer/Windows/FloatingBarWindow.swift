@@ -74,15 +74,14 @@ final class FloatingBarWindow: NSPanel {
     /// Show the bar without stealing focus from the active app.
     func showWithoutActivating() {
         let screen = targetScreen()
-        resizeToFitContent(recenterOn: screen)
+        resizeToFitContent(recenterOn: screen, animated: false)
         positionAtBottomCenter(on: screen)
         self.orderFrontRegardless()
         // Make the panel key only if needed (so TextField can take input)
         self.makeKey()
         DispatchQueue.main.async { [weak self] in
             guard let self else { return }
-            self.resizeToFitContent(recenterOn: screen)
-            self.positionAtBottomCenter(on: screen)
+            self.resizeToFitContent(recenterOn: screen, animated: true)
         }
     }
 
@@ -100,7 +99,7 @@ final class FloatingBarWindow: NSPanel {
     }
 
     /// Resize to fit content. Call after content size changes.
-    func resizeToFitContent(recenterOn requestedScreen: NSScreen? = nil) {
+    func resizeToFitContent(recenterOn requestedScreen: NSScreen? = nil, animated: Bool = false) {
         guard let host = self.contentView as? NSHostingView<AnyView> else { return }
         let fitting = host.fittingSize
         guard fitting.width > 0, fitting.height > 0 else { return }
@@ -115,7 +114,18 @@ final class FloatingBarWindow: NSPanel {
             newFrame.origin.x = min(max(centeredX, minX), maxX).rounded()
             newFrame.origin.y = (screenFrame.minY + Self.bottomMargin).rounded()
         }
-        self.setFrame(newFrame, display: true, animate: false)
+
+        guard shouldApply(frame: newFrame) else { return }
+
+        if animated, isVisible {
+            NSAnimationContext.runAnimationGroup { context in
+                context.duration = 0.18
+                context.allowsImplicitAnimation = true
+                self.animator().setFrame(newFrame, display: true)
+            }
+        } else {
+            self.setFrame(newFrame, display: true, animate: false)
+        }
     }
 
     /// SwiftUI can change intrinsic size after the state switch animation begins.
@@ -126,14 +136,19 @@ final class FloatingBarWindow: NSPanel {
         let screen = targetScreen()
         DispatchQueue.main.async { [weak self] in
             guard let self else { return }
-            self.resizeToFitContent(recenterOn: screen)
-            self.positionAtBottomCenter(on: screen)
+            self.resizeToFitContent(recenterOn: screen, animated: true)
             DispatchQueue.main.async { [weak self] in
                 guard let self else { return }
-                self.resizeToFitContent(recenterOn: screen)
-                self.positionAtBottomCenter(on: screen)
+                self.resizeToFitContent(recenterOn: screen, animated: true)
             }
         }
+    }
+
+    private func shouldApply(frame newFrame: NSRect) -> Bool {
+        abs(newFrame.origin.x - frame.origin.x) > 0.5 ||
+            abs(newFrame.origin.y - frame.origin.y) > 0.5 ||
+            abs(newFrame.size.width - frame.size.width) > 0.5 ||
+            abs(newFrame.size.height - frame.size.height) > 0.5
     }
 
     private func targetScreen() -> NSScreen? {

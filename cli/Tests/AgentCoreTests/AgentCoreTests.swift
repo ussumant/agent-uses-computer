@@ -60,6 +60,11 @@ final class AgentCoreTests: XCTestCase {
         XCTAssertEqual(result.terminationStatus, 0)
         let entries = Set(result.standardOutput.split(separator: "\n").map(String.init))
         XCTAssertEqual(entries, ["large.txt", "Nested/also-large.txt", "medium.txt"])
+
+        let compression = try Process.runAndCapture("/usr/bin/unzip", arguments: ["-lv", archive.path])
+        XCTAssertEqual(compression.terminationStatus, 0)
+        XCTAssertTrue(compression.standardOutput.contains("Defl"))
+        XCTAssertTrue(events.contains { $0.kind == .verificationPassed && $0.message.contains("entries deflated") })
     }
 
     func testLargestFilesZipInfersZipAndDefaultCount() async throws {
@@ -185,9 +190,85 @@ final class AgentCoreTests: XCTestCase {
         XCTAssertTrue(events.contains { $0.kind == .verificationPassed })
 
         for pdf in task.outputPaths {
-            let header = try Data(contentsOf: pdf).prefix(4)
-            XCTAssertEqual(String(data: header, encoding: .utf8), "%PDF")
+            let data = try Data(contentsOf: pdf)
+            XCTAssertEqual(String(data: data.prefix(4), encoding: .utf8), "%PDF")
+            XCTAssertTrue(data.count > 500)
+            let text = String(data: data, encoding: .isoLatin1)
+            XCTAssertTrue(text?.contains("startxref") == true)
+            XCTAssertTrue(text?.contains("%%EOF") == true)
         }
+    }
+
+    func testDocxToPdfMockConverterIsLabeledAsAssignmentFallback() async throws {
+        let root = try makeTempRoot()
+        let input = root.appendingPathComponent("Docs", isDirectory: true)
+        try FileManager.default.createDirectory(at: input, withIntermediateDirectories: true)
+        try Data("fake-docx".utf8).write(to: input.appendingPathComponent("one.docx"))
+
+        let runner = AgentRunner(context: makeContext(root: root, docConverter: MockDocConverter()))
+        let task = try await runner.prepare(prompt: "convert all .docx to .pdf in \(input.path)")
+
+        XCTAssertEqual(task.recipeName, "DocxToPdf")
+        XCTAssertTrue(task.inputSummary.contains("Converter: mock PDF converter"))
+        XCTAssertTrue(task.safetyWarnings.contains { $0.contains("documented mock PDF converter") })
+    }
+
+    func testDocxToPdfAcceptsExactDocxFilePath() async throws {
+        let root = try makeTempRoot()
+        let input = root.appendingPathComponent("Docs", isDirectory: true)
+        try FileManager.default.createDirectory(at: input, withIntermediateDirectories: true)
+        let docx = input.appendingPathComponent("notes.docx")
+        try Data("fake-docx".utf8).write(to: docx)
+
+        let runner = AgentRunner(context: makeContext(root: root))
+        let task = try await runner.prepare(prompt: "convert all .docx to .pdf in \(docx.path)")
+        let events = await collect(runner.run(task: task))
+
+        XCTAssertEqual(task.recipeName, "DocxToPdf")
+        XCTAssertTrue(task.inputSummary.contains("File: \(docx.path)"))
+        XCTAssertEqual(task.outputPaths.map(\.lastPathComponent), ["notes.pdf"])
+        XCTAssertTrue(events.contains { $0.kind == .verificationPassed })
+    }
+
+    func testDocxToPdfFailsClearlyWhenLibreOfficeIsMissingAndMockIsOff() async throws {
+        let root = try makeTempRoot()
+        let input = root.appendingPathComponent("Docs", isDirectory: true)
+        try FileManager.default.createDirectory(at: input, withIntermediateDirectories: true)
+        try Data("fake-docx".utf8).write(to: input.appendingPathComponent("one.docx"))
+
+        let runner = AgentRunner(context: makeContext(root: root, docConverter: UnavailableDocConverter()))
+        let task = try await runner.prepare(prompt: "convert all .docx to .pdf in \(input.path)")
+        let events = await collect(runner.run(task: task))
+
+        XCTAssertEqual(task.recipeName, "DocxToPdf")
+        XCTAssertTrue(task.safetyWarnings.contains { $0.contains("LibreOffice is not installed") })
+        XCTAssertTrue(events.contains { event in
+            event.kind == .verificationFailed
+                && event.message.contains("LibreOffice is required")
+                && event.message.contains("AGENT_USES_COMPUTER_MOCK_DOC_CONVERSION=1")
+        })
+    }
+
+    func testDocxToPdfUsesLibreOfficeWhenAvailable() async throws {
+        guard Self.libreOfficeSofficePath() != nil else {
+            throw XCTSkip("LibreOffice soffice is not installed on this machine.")
+        }
+
+        let root = try makeTempRoot()
+        let input = root.appendingPathComponent("Docs", isDirectory: true)
+        try FileManager.default.createDirectory(at: input, withIntermediateDirectories: true)
+        try createMinimalDocxFixture(at: input.appendingPathComponent("brief.docx"))
+
+        let runner = AgentRunner(context: makeContext(root: root, docConverter: LibreOfficeDocConverter()))
+        let task = try await runner.prepare(prompt: "convert all .docx to .pdf in \(input.path)")
+        let events = await collect(runner.run(task: task))
+
+        XCTAssertEqual(task.recipeName, "DocxToPdf")
+        XCTAssertEqual(task.outputPaths.count, 1)
+        XCTAssertTrue(events.contains { $0.kind == .verificationPassed })
+
+        let header = try Data(contentsOf: XCTUnwrap(task.outputPaths.first)).prefix(4)
+        XCTAssertEqual(String(data: header, encoding: .utf8), "%PDF")
     }
 
     func testDocxToPdfHandlesVagueWordDocsPrompt() async throws {
@@ -498,6 +579,16 @@ final class AgentCoreTests: XCTestCase {
         XCTAssertTrue(docCheck.message.contains("LibreOffice is missing"))
     }
 
+    func testDoctorReportsMockDocConverterAsAssignmentReady() async throws {
+        let root = try makeTempRoot()
+        let report = await Doctor(context: makeContext(root: root, docConverter: MockDocConverter()), networkCheck: { true }).run()
+        let docCheck = try XCTUnwrap(report.checks.first { $0.id == "doc-converter" })
+
+        XCTAssertEqual(docCheck.status, .passed)
+        XCTAssertTrue(docCheck.message.contains("Documented mock PDF converter"))
+        XCTAssertTrue(docCheck.message.contains("assignment demo"))
+    }
+
     func testDoctorDefaultsToCoreAssignmentChecks() async throws {
         let root = try makeTempRoot()
         let report = await Doctor(context: makeContext(root: root), networkCheck: { true }).run()
@@ -698,6 +789,10 @@ final class AgentCoreTests: XCTestCase {
         let result = try Process.runAndCapture("/usr/bin/unzip", arguments: ["-Z1", archive.path])
         let entries = Set(result.standardOutput.split(separator: "\n").map(String.init))
         XCTAssertEqual(entries, ["large-a.pdf", "large-b.pdf"])
+
+        let compression = try Process.runAndCapture("/usr/bin/unzip", arguments: ["-lv", archive.path])
+        XCTAssertEqual(compression.terminationStatus, 0)
+        XCTAssertTrue(compression.standardOutput.contains("Defl"))
     }
 
     func testDynamicFileWorkflowWritesMarkdownSummaryByExtension() async throws {
@@ -1015,6 +1110,35 @@ final class AgentCoreTests: XCTestCase {
         XCTAssertTrue(spotifyApp.didOpen)
         XCTAssertEqual(spotifyApp.searchedQuery, "shoot to thrill")
         XCTAssertNil(spotifyApp.playedURI)
+        XCTAssertTrue(events.contains { $0.kind == .verificationPassed && $0.message.contains("Spotify is playing Shoot to Thrill") })
+    }
+
+    func testSpotifyPlaybackVerifierWaitsForSpotifyToStartPlaying() async throws {
+        let root = try makeTempRoot()
+        let spotifyApp = RecordingSpotifyAppClient(playbackSequence: [
+            SpotifyPlaybackState(
+                playerState: "stopped",
+                trackName: "",
+                artist: "",
+                album: "",
+                uri: ""
+            ),
+            SpotifyPlaybackState(
+                playerState: "playing",
+                trackName: "Shoot to Thrill",
+                artist: "AC/DC",
+                album: "Back in Black",
+                uri: "spotify:track:shoot2thrill"
+            )
+        ])
+        let runner = AgentRunner(
+            context: makeContext(root: root, spotifyAppClient: spotifyApp),
+            llmPlanClient: nil
+        )
+        let task = try await runner.prepare(prompt: "play shoot to thrill on spotify")
+        let events = await collect(runner.run(task: task))
+
+        XCTAssertTrue(events.contains { $0.kind == .log && $0.message.contains("retrying verification") })
         XCTAssertTrue(events.contains { $0.kind == .verificationPassed && $0.message.contains("Spotify is playing Shoot to Thrill") })
     }
 
@@ -1390,6 +1514,7 @@ final class AgentCoreTests: XCTestCase {
 
     private func makeContext(
         root: URL,
+        docConverter: any DocConverter = MockDocConverter(),
         spotifyCatalogResolver: any SpotifyCatalogResolver = FakeSpotifyCatalogResolver(),
         spotifyAppClient: any SpotifyAppClient = RecordingSpotifyAppClient(),
         spotifyLibraryClient: any SpotifyLibraryClient = RecordingSpotifyLibraryClient(),
@@ -1404,7 +1529,7 @@ final class AgentCoreTests: XCTestCase {
         AgentContext(
             workspaceRoot: root.appendingPathComponent("workspace", isDirectory: true),
             outputRoot: root.appendingPathComponent("Outputs", isDirectory: true),
-            docConverter: MockDocConverter(),
+            docConverter: docConverter,
             hackerNewsClient: FixtureHackerNewsClient(),
             urlPresenter: NoopURLPresenter(),
             spotifyCatalogResolver: spotifyCatalogResolver,
@@ -1426,6 +1551,79 @@ final class AgentCoreTests: XCTestCase {
             .appendingPathComponent("AgentCoreTests-\(UUID().uuidString)", isDirectory: true)
         try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
         return root
+    }
+
+    private func createMinimalDocxFixture(at url: URL) throws {
+        let packageRoot = url
+            .deletingLastPathComponent()
+            .appendingPathComponent("docx-fixture-\(UUID().uuidString)", isDirectory: true)
+        let relsDirectory = packageRoot.appendingPathComponent("_rels", isDirectory: true)
+        let wordDirectory = packageRoot.appendingPathComponent("word", isDirectory: true)
+        try FileManager.default.createDirectory(at: relsDirectory, withIntermediateDirectories: true)
+        try FileManager.default.createDirectory(at: wordDirectory, withIntermediateDirectories: true)
+
+        try """
+        <?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+        <Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">
+          <Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>
+          <Default Extension="xml" ContentType="application/xml"/>
+          <Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/>
+        </Types>
+        """.write(
+            to: packageRoot.appendingPathComponent("[Content_Types].xml"),
+            atomically: true,
+            encoding: .utf8
+        )
+
+        try """
+        <?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+        <Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
+          <Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/>
+        </Relationships>
+        """.write(
+            to: relsDirectory.appendingPathComponent(".rels"),
+            atomically: true,
+            encoding: .utf8
+        )
+
+        try """
+        <?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+        <w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">
+          <w:body>
+            <w:p><w:r><w:t>Agent Uses Computer DOCX fixture</w:t></w:r></w:p>
+            <w:sectPr><w:pgSz w:w="12240" w:h="15840"/><w:pgMar w:top="1440" w:right="1440" w:bottom="1440" w:left="1440"/></w:sectPr>
+          </w:body>
+        </w:document>
+        """.write(
+            to: wordDirectory.appendingPathComponent("document.xml"),
+            atomically: true,
+            encoding: .utf8
+        )
+
+        if FileManager.default.fileExists(atPath: url.path) {
+            try FileManager.default.removeItem(at: url)
+        }
+        let result = try Process.runAndCapture(
+            "/usr/bin/zip",
+            arguments: ["-q", "-r", url.path, "."],
+            currentDirectory: packageRoot
+        )
+        guard result.terminationStatus == 0 else {
+            throw NSError(
+                domain: "AgentCoreTests",
+                code: Int(result.terminationStatus),
+                userInfo: [NSLocalizedDescriptionKey: "Could not create DOCX fixture: \(result.standardError)"]
+            )
+        }
+        try? FileManager.default.removeItem(at: packageRoot)
+    }
+
+    private static func libreOfficeSofficePath() -> String? {
+        [
+            "/opt/homebrew/bin/soffice",
+            "/usr/local/bin/soffice",
+            "/Applications/LibreOffice.app/Contents/MacOS/soffice"
+        ].first(where: { FileManager.default.isExecutableFile(atPath: $0) })
     }
 
     private func writeBytes(count: Int, to url: URL) throws {
@@ -1591,15 +1789,18 @@ private final class RecordingSpotifyAppClient: SpotifyAppClient {
     private(set) var playedURI: String?
     private(set) var searchedQuery: String?
     private var playback: SpotifyPlaybackState?
+    private var playbackSequence: [SpotifyPlaybackState]
 
     init(
         isInstalled: Bool = true,
         scriptingSupported: Bool = true,
-        playback: SpotifyPlaybackState? = nil
+        playback: SpotifyPlaybackState? = nil,
+        playbackSequence: [SpotifyPlaybackState] = []
     ) {
         self.isInstalled = isInstalled
         self.scriptingSupported = scriptingSupported
         self.playback = playback
+        self.playbackSequence = playbackSequence
     }
 
     func open() throws {
@@ -1633,7 +1834,13 @@ private final class RecordingSpotifyAppClient: SpotifyAppClient {
     }
 
     func currentPlayback() throws -> SpotifyPlaybackState {
-        playback ?? SpotifyPlaybackState(
+        if !playbackSequence.isEmpty {
+            let next = playbackSequence.removeFirst()
+            playback = next
+            return next
+        }
+
+        return playback ?? SpotifyPlaybackState(
             playerState: "stopped",
             trackName: "",
             artist: "",
@@ -1717,10 +1924,15 @@ private struct UnavailableDocConverter: DocConverter {
 }
 
 private extension Process {
-    static func runAndCapture(_ executable: String, arguments: [String]) throws -> ProcessResult {
+    static func runAndCapture(
+        _ executable: String,
+        arguments: [String],
+        currentDirectory: URL? = nil
+    ) throws -> ProcessResult {
         let process = Process()
         process.executableURL = URL(fileURLWithPath: executable)
         process.arguments = arguments
+        process.currentDirectoryURL = currentDirectory
 
         let stdout = Pipe()
         let stderr = Pipe()

@@ -90,6 +90,7 @@ enum DesignTokens {
 
         // Pre-built SwiftUI animations
         static var spring:    Animation { .spring(response: springResponse, dampingFraction: springDamping) }
+        static var barMorph:  Animation { .spring(response: 0.32, dampingFraction: 0.88) }
         static var easeOut:   Animation { .timingCurve(0.16, 1, 0.3, 1, duration: slow) }
         static var easeFirm:  Animation { .timingCurve(0.4, 0, 0.2, 1, duration: normal) }
         static var easeFast:  Animation { .timingCurve(0.4, 0, 0.2, 1, duration: fast) }

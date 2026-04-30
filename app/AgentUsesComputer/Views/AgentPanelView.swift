@@ -6,6 +6,7 @@ struct AgentPanelView: View {
     let openDetachedWindow: (() -> Void)?
     let quitAction: () -> Void
     @FocusState private var promptFocused: Bool
+    @State private var isSetupExpanded = false
 
     init(
         model: AgentPanelModel,
@@ -68,37 +69,47 @@ struct AgentPanelView: View {
                         copyPermissionDiagnostics: model.copyPermissionDiagnostics
                     )
                 } else {
+                    if !model.runHistory.isEmpty {
+                        RunHistoryView(history: model.runHistory, reveal: model.reveal)
+                    }
+
                     if !model.hasDismissedSetup {
-                        SetupPermissionsView(
-                            report: model.doctorReport,
-                            permissionFlows: model.corePermissionFlows,
-                            permissionNudge: model.permissionNudgeMessage,
-                            isRunningDoctor: model.isRunningDoctor,
-                            isDemoMode: model.isDemoMode,
-                            runDoctor: model.runDoctor,
-                            createDemoData: model.createDemoData,
-                            openOutputs: model.openOutputsFolder,
-                            requestAccessibilityPermission: model.requestAccessibilityPermission,
-                            openAccessibilitySettings: model.openAccessibilitySettings,
-                            requestScreenRecordingPermission: model.requestScreenRecordingPermission,
-                            openScreenRecordingSettings: model.openScreenRecordingSettings,
-                            openAutomationSettings: model.openAutomationSettings,
-                            openFilesAndFoldersSettings: model.openFilesAndFoldersSettings,
-                            skipOptionalPermissions: model.skipOptionalPermissions,
-                            dismiss: model.dismissSetup
-                        )
-                    } else if let doctorReport = model.doctorReport {
-                        DoctorReportView(
+                        if isSetupExpanded || model.runHistory.isEmpty {
+                            SetupPermissionsView(
+                                report: model.doctorReport,
+                                permissionFlows: model.corePermissionFlows,
+                                permissionNudge: model.permissionNudgeMessage,
+                                isRunningDoctor: model.isRunningDoctor,
+                                isDemoMode: model.isDemoMode,
+                                runDoctor: model.runDoctor,
+                                createDemoData: model.createDemoData,
+                                openOutputs: model.openOutputsFolder,
+                                requestAccessibilityPermission: model.requestAccessibilityPermission,
+                                openAccessibilitySettings: model.openAccessibilitySettings,
+                                requestScreenRecordingPermission: model.requestScreenRecordingPermission,
+                                openScreenRecordingSettings: model.openScreenRecordingSettings,
+                                openAutomationSettings: model.openAutomationSettings,
+                                openFilesAndFoldersSettings: model.openFilesAndFoldersSettings,
+                                skipOptionalPermissions: model.skipOptionalPermissions,
+                                dismiss: model.dismissSetup,
+                                collapse: model.runHistory.isEmpty ? nil : { isSetupExpanded = false }
+                            )
+                        } else {
+                            CompactPreflightView(
+                                report: model.doctorReport,
+                                isRunningDoctor: model.isRunningDoctor,
+                                expand: { isSetupExpanded = true },
+                                rerun: model.runDoctor,
+                                hide: model.dismissSetup
+                            )
+                        }
+                    } else if let doctorReport = model.doctorReport, doctorReport.hasFailures {
+                        CompactPreflightView(
                             report: doctorReport,
-                            permissionFlows: model.corePermissionFlows,
-                            permissionNudge: model.permissionNudgeMessage,
                             isRunningDoctor: model.isRunningDoctor,
-                            runDoctor: model.runDoctor,
-                            requestAccessibilityPermission: model.requestAccessibilityPermission,
-                            openAccessibilitySettings: model.openAccessibilitySettings,
-                            requestScreenRecordingPermission: model.requestScreenRecordingPermission,
-                            openScreenRecordingSettings: model.openScreenRecordingSettings,
-                            openAutomationSettings: model.openAutomationSettings
+                            expand: { isSetupExpanded = true },
+                            rerun: model.runDoctor,
+                            hide: {}
                         )
                     }
 
@@ -135,9 +146,6 @@ struct AgentPanelView: View {
                         ArtifactListView(artifacts: model.completedArtifacts, reveal: model.reveal)
                     }
 
-                    if !model.runHistory.isEmpty {
-                        RunHistoryView(history: model.runHistory, reveal: model.reveal)
-                    }
                 }
 
                 footer
@@ -165,7 +173,7 @@ struct AgentPanelView: View {
                         .font(DesignTokens.Typography.body(16, weight: .bold))
                         .foregroundStyle(DesignTokens.Colors.n900)
                     if model.isDemoMode {
-                        Text("Demo Mode")
+                        Text("DOCX Mock")
                             .font(DesignTokens.Typography.body(10.5, weight: .semibold))
                             .foregroundStyle(DesignTokens.Colors.primaryLight)
                             .padding(.horizontal, 7)
@@ -452,6 +460,8 @@ private struct SettingsPanelView: View {
             }
 
             SettingsSection(title: "Core Setup", systemImage: "lock.shield") {
+                QuickBarShortcutCard()
+
                 PermissionFlowListView(flows: permissionFlows)
 
                 if let permissionNudge {
@@ -701,6 +711,7 @@ private struct SetupPermissionsView: View {
     let openFilesAndFoldersSettings: () -> Void
     let skipOptionalPermissions: () -> Void
     let dismiss: () -> Void
+    let collapse: (() -> Void)?
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
@@ -730,6 +741,8 @@ private struct SetupPermissionsView: View {
                 }
             }
 
+            QuickBarShortcutCard()
+
             PermissionFlowListView(flows: permissionFlows)
 
             if let permissionNudge {
@@ -756,6 +769,12 @@ private struct SetupPermissionsView: View {
                 }
                 .disabled(isRunningDoctor)
 
+                if let collapse {
+                    Button(action: collapse) {
+                        Label("Minimize", systemImage: "chevron.up")
+                    }
+                }
+
                 Button(action: createDemoData) {
                     Label("Demo Data", systemImage: "sparkles")
                 }
@@ -773,7 +792,7 @@ private struct SetupPermissionsView: View {
             }
             .font(.caption)
 
-            Text(isDemoMode ? "Demo mode is on: DOCX conversion uses the documented mock converter." : "For the smoothest assignment demo, launch with `./script/build_and_run.sh --demo-verify` if LibreOffice is not installed. Spotify, Screen Recording, and Computer Use are optional advanced features.")
+            Text(isDemoMode ? "DOCX conversion is using the documented mock converter. This is allowed for the assignment when LibreOffice is unavailable." : "DOCX conversion will use LibreOffice. Spotify, Screen Recording, and Computer Use are optional advanced features.")
                 .font(.caption2)
                 .foregroundStyle(.secondary)
                 .textSelection(.enabled)
@@ -784,6 +803,142 @@ private struct SetupPermissionsView: View {
             RoundedRectangle(cornerRadius: 8)
                 .stroke(DesignTokens.Colors.primary.opacity(0.20))
         }
+    }
+}
+
+private struct CompactPreflightView: View {
+    let report: DoctorReport?
+    let isRunningDoctor: Bool
+    let expand: () -> Void
+    let rerun: () -> Void
+    let hide: () -> Void
+
+    private var statusSymbol: String {
+        if isRunningDoctor { return "arrow.triangle.2.circlepath" }
+        guard let report else { return "stethoscope" }
+        if report.hasFailures { return "exclamationmark.triangle.fill" }
+        if report.hasWarnings { return "exclamationmark.circle.fill" }
+        return "checkmark.circle.fill"
+    }
+
+    private var statusColor: Color {
+        if isRunningDoctor { return .secondary }
+        guard let report else { return .secondary }
+        if report.hasFailures { return .red }
+        if report.hasWarnings { return .orange }
+        return .green
+    }
+
+    private var message: String {
+        if isRunningDoctor { return "Checking setup..." }
+        return report?.summary ?? "Setup has not been checked yet."
+    }
+
+    var body: some View {
+        HStack(spacing: 10) {
+            Image(systemName: statusSymbol)
+                .foregroundStyle(statusColor)
+                .font(.caption.weight(.semibold))
+            VStack(alignment: .leading, spacing: 2) {
+                Text("Preflight")
+                    .font(.caption.weight(.semibold))
+                Text(message)
+                    .font(.caption2)
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
+            }
+
+            Spacer()
+
+            Button(action: expand) {
+                Label("Details", systemImage: "chevron.down")
+            }
+            .buttonStyle(.borderless)
+
+            Button(action: rerun) {
+                Image(systemName: "arrow.clockwise")
+            }
+            .buttonStyle(.borderless)
+            .disabled(isRunningDoctor)
+            .help("Recheck setup")
+
+            Button(action: hide) {
+                Image(systemName: "xmark")
+            }
+            .buttonStyle(.borderless)
+            .help("Hide preflight")
+        }
+        .font(.caption)
+        .padding(.horizontal, 10)
+        .padding(.vertical, 8)
+        .background(DesignTokens.Colors.n50.opacity(0.8), in: RoundedRectangle(cornerRadius: 8))
+        .overlay {
+            RoundedRectangle(cornerRadius: 8)
+                .stroke(DesignTokens.Colors.n300.opacity(0.35))
+        }
+    }
+}
+
+private struct QuickBarShortcutCard: View {
+    var body: some View {
+        HStack(alignment: .center, spacing: 10) {
+            Image(systemName: "keyboard")
+                .font(.title3.weight(.semibold))
+                .foregroundStyle(DesignTokens.Colors.primaryLight)
+                .frame(width: 22)
+
+            VStack(alignment: .leading, spacing: 4) {
+                Text("Quick command bar")
+                    .font(.caption.weight(.semibold))
+
+                Text("Press Control+Space anytime to type a command without opening the full panel.")
+                    .font(.caption2)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+
+                Text("If another app owns that shortcut, use the menu-bar sparkle icon for the full panel.")
+                    .font(.caption2)
+                    .foregroundStyle(DesignTokens.Colors.n600)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+
+            Spacer(minLength: 8)
+
+            HStack(spacing: 5) {
+                Keycap("Control")
+                Text("+")
+                    .font(.caption2.weight(.semibold))
+                    .foregroundStyle(DesignTokens.Colors.n600)
+                Keycap("Space")
+            }
+        }
+        .padding(10)
+        .background(DesignTokens.Colors.backgroundElevated.opacity(0.76), in: RoundedRectangle(cornerRadius: 8))
+        .overlay {
+            RoundedRectangle(cornerRadius: 8)
+                .stroke(DesignTokens.Colors.primary.opacity(0.24))
+        }
+    }
+}
+
+private struct Keycap: View {
+    let label: String
+
+    init(_ label: String) {
+        self.label = label
+    }
+
+    var body: some View {
+        Text(label)
+            .font(.caption2.weight(.semibold))
+            .foregroundStyle(DesignTokens.Colors.n800)
+            .padding(.horizontal, 7)
+            .padding(.vertical, 4)
+            .background(DesignTokens.Colors.n200.opacity(0.88), in: RoundedRectangle(cornerRadius: 5))
+            .overlay {
+                RoundedRectangle(cornerRadius: 5)
+                    .stroke(DesignTokens.Colors.borderMedium)
+            }
     }
 }
 
@@ -1678,33 +1833,147 @@ private struct RunHistoryView: View {
     let reveal: (URL) -> Void
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Text("Recent Runs")
-                .font(.caption.weight(.semibold))
-                .foregroundStyle(.secondary)
+        VStack(alignment: .leading, spacing: 10) {
+            if let latest = history.first {
+                VStack(alignment: .leading, spacing: 8) {
+                    Text("Last Run")
+                        .font(.caption2.weight(.semibold))
+                        .foregroundStyle(DesignTokens.Colors.n500)
+                        .textCase(.uppercase)
 
-            ForEach(history.prefix(3)) { summary in
-                HStack(spacing: 8) {
-                    Image(systemName: summary.succeeded ? "checkmark.circle.fill" : "xmark.octagon.fill")
-                        .foregroundStyle(summary.succeeded ? .green : .red)
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(summary.recipeName)
-                            .font(.caption)
-                            .lineLimit(1)
-                        Text(summary.verifierMessage)
-                            .font(.caption2)
-                            .foregroundStyle(.secondary)
-                            .lineLimit(1)
-                    }
-                    Spacer()
-                    if let artifact = summary.artifactPaths.first {
-                        Button(action: { reveal(artifact) }) {
-                            Image(systemName: "magnifyingglass")
-                        }
-                        .buttonStyle(.borderless)
-                        .help("Reveal latest artifact")
+                    LastRunProofRow(summary: latest, reveal: reveal)
+                }
+            }
+
+            let recent = Array(history.dropFirst().prefix(2))
+            if !recent.isEmpty {
+                VStack(alignment: .leading, spacing: 6) {
+                    Text("Recent")
+                        .font(.caption2.weight(.semibold))
+                        .foregroundStyle(DesignTokens.Colors.n500)
+                        .textCase(.uppercase)
+
+                    ForEach(recent) { summary in
+                        CompactRunRow(summary: summary, reveal: reveal)
                     }
                 }
+            }
+        }
+    }
+}
+
+private struct LastRunProofRow: View {
+    let summary: TaskRunSummary
+    let reveal: (URL) -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(alignment: .top, spacing: 9) {
+                Image(systemName: iconName)
+                    .font(.caption.weight(.bold))
+                    .foregroundStyle(iconColor)
+                    .frame(width: 16, height: 16)
+
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(summary.prompt.isEmpty ? summary.recipeName : summary.prompt)
+                        .font(.caption.weight(.semibold))
+                        .lineLimit(2)
+                    Text(metaText)
+                        .font(.caption2)
+                        .foregroundStyle(DesignTokens.Colors.n500)
+                        .lineLimit(1)
+                }
+
+                Spacer()
+
+                Text(String(format: "%.1fs", summary.elapsedSeconds))
+                    .font(DesignTokens.Typography.mono(10.5))
+                    .foregroundStyle(DesignTokens.Colors.n500)
+            }
+
+            Text(summary.verifierMessage)
+                .font(.caption2)
+                .foregroundStyle(DesignTokens.Colors.n700)
+                .fixedSize(horizontal: false, vertical: true)
+
+            if let artifact = summary.artifactPaths.first {
+                Button(action: { reveal(artifact) }) {
+                    HStack(spacing: 6) {
+                        Image(systemName: "doc.text.magnifyingglass")
+                        Text(artifact.lastPathComponent)
+                            .lineLimit(1)
+                            .truncationMode(.middle)
+                        Spacer()
+                        Text("Reveal")
+                            .font(.caption2.weight(.semibold))
+                            .foregroundStyle(DesignTokens.Colors.primaryLight)
+                    }
+                    .font(.caption2)
+                    .padding(.horizontal, 8)
+                    .padding(.vertical, 6)
+                    .background(DesignTokens.Colors.n100, in: RoundedRectangle(cornerRadius: 6))
+                }
+                .buttonStyle(.plain)
+                .help("Reveal latest artifact")
+            }
+        }
+        .padding(10)
+        .background(DesignTokens.Colors.primary.opacity(0.08), in: RoundedRectangle(cornerRadius: 8))
+        .overlay {
+            RoundedRectangle(cornerRadius: 8)
+                .stroke(DesignTokens.Colors.primary.opacity(0.20))
+        }
+    }
+
+    private var iconName: String {
+        switch summary.verificationStatus {
+        case .passed: return "checkmark.circle.fill"
+        case .cancelled: return "stop.circle.fill"
+        case .failed: return "xmark.octagon.fill"
+        case .notRun: return "questionmark.circle.fill"
+        }
+    }
+
+    private var iconColor: Color {
+        switch summary.verificationStatus {
+        case .passed: return DesignTokens.Colors.success
+        case .cancelled: return DesignTokens.Colors.warning
+        case .failed: return DesignTokens.Colors.error
+        case .notRun: return DesignTokens.Colors.n500
+        }
+    }
+
+    private var metaText: String {
+        let artifactCount = summary.artifactPaths.count
+        let artifactText = artifactCount == 1 ? "1 artifact" : "\(artifactCount) artifacts"
+        return "\(summary.recipeName) · \(artifactText)"
+    }
+}
+
+private struct CompactRunRow: View {
+    let summary: TaskRunSummary
+    let reveal: (URL) -> Void
+
+    var body: some View {
+        HStack(spacing: 8) {
+            Image(systemName: summary.succeeded ? "checkmark.circle.fill" : "xmark.octagon.fill")
+                .foregroundStyle(summary.succeeded ? DesignTokens.Colors.success : DesignTokens.Colors.error)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(summary.recipeName)
+                    .font(.caption)
+                    .lineLimit(1)
+                Text(summary.verifierMessage)
+                    .font(.caption2)
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
+            }
+            Spacer()
+            if let artifact = summary.artifactPaths.first {
+                Button(action: { reveal(artifact) }) {
+                    Image(systemName: "magnifyingglass")
+                }
+                .buttonStyle(.borderless)
+                .help("Reveal artifact")
             }
         }
     }

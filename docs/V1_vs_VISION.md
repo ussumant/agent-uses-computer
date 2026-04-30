@@ -53,7 +53,7 @@ I had been pattern-matching to "build a Wispr clone for Mac." That's the Mint vi
 
 ### Recipes
 - **`LargestFilesZip`** — recursive scan, skip dirs/symlinks/zero-byte, sort by size, write `largest-files-<timestamp>-<id>.zip`. Verify exact archive entry count + names.
-- **`DocxToPdf`** — find `.docx` directly inside folder, run `soffice --headless --convert-to pdf --outdir ...`. Mock mode via `AGENT_USES_COMPUTER_MOCK_DOC_CONVERSION=1`. Verify each PDF exists, non-empty, starts with `%PDF`.
+- **`DocxToPdf`** — find `.docx` directly inside folder, or accept an exact `.docx` file path. Use LibreOffice `soffice --headless --convert-to pdf --outdir ...` when available; otherwise use the assignment-approved documented mock fallback. Verify each PDF exists, non-empty, starts with `%PDF`.
 - **`HackerNewsToMarkdown`** — open `news.ycombinator.com` for visible demo feedback, fetch top stories from Firebase API, write `hacker-news-top-<N>-<timestamp>-<id>.md`. Verify exactly N markdown links + valid HTTP URLs.
 
 ### What V1 explicitly does NOT have

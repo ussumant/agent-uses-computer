@@ -15,79 +15,13 @@ struct FloatingBarView: View {
     var onContentSizeChange: (CGSize) -> Void = { _ in }
 
     var body: some View {
-        Group {
-            switch bar.state {
-            case .minimised:
-                minimisedPill
-            case .idle:
-                IdleBarView(
-                    prompt: $bar.prompt,
-                    preparedTask: nil,
-                    reviewReason: nil,
-                    clarificationOptions: [],
-                    onSubmit: { bar.submit() },
-                    onDismiss: { bar.hide() },
-                    onOpenPanel: onOpenPanel
-                )
-            case .understanding:
-                RunningPillView(
-                    stage: 0,
-                    totalStages: 1,
-                    stageLabels: ["Understanding"],
-                    elapsedSeconds: bar.elapsedSeconds,
-                    onCancel: { bar.cancel() }
-                )
-            case .planned(let task):
-                IdleBarView(
-                    prompt: $bar.prompt,
-                    preparedTask: task,
-                    reviewReason: nil,
-                    clarificationOptions: [],
-                    onSubmit: { bar.submit() },
-                    onDismiss: { bar.hide() },
-                    onOpenPanel: onOpenPanel
-                )
-            case .needsReview(let task, let reason):
-                IdleBarView(
-                    prompt: $bar.prompt,
-                    preparedTask: task,
-                    reviewReason: reason,
-                    clarificationOptions: clarificationOptions(for: task),
-                    onSubmit: { bar.submit() },
-                    onDismiss: { bar.hide() },
-                    onOpenPanel: onOpenPanel,
-                    onClarify: { bar.applyClarification($0) }
-                )
-            case .running(let stage, let total, let labels):
-                RunningPillView(
-                    stage: stage,
-                    totalStages: total,
-                    stageLabels: labels,
-                    elapsedSeconds: bar.elapsedSeconds,
-                    onCancel: { bar.cancel() }
-                )
-            case .previewReady(let preview):
-                previewReadyPill(preview: preview)
-            case .done(let summary):
-                DoneBarView(
-                    summary: summary,
-                    onReveal: onReveal,
-                    onDismiss: { bar.hide() }
-                )
-            case .refused(let prompt, let reason):
-                RefusedBarView(
-                    prompt: prompt,
-                    reason: reason,
-                    suggestedPrompt: bar.suggestedPrompt(from: reason),
-                    savedTo: nil, // future: refused-tasks log location
-                    onEdit: { bar.edit(prompt: prompt) },
-                    onUseSuggestion: { bar.useSuggestion(from: reason, fallback: prompt) },
-                    onDismiss: { bar.hide() }
-                )
-            }
+        ZStack {
+            currentContent
+                .id(transitionIdentity)
+                .transition(barTransition)
         }
         .fixedSize()
-        .animation(DesignTokens.AnimationToken.spring, value: bar.state)
+        .animation(DesignTokens.AnimationToken.barMorph, value: transitionIdentity)
         .background(
             GeometryReader { proxy in
                 Color.clear.preference(key: FloatingBarContentSizeKey.self, value: proxy.size)
@@ -102,6 +36,109 @@ struct FloatingBarView: View {
                 onEscape: { bar.hide() }
             )
             .frame(width: 0, height: 0)
+        )
+    }
+
+    @ViewBuilder
+    private var currentContent: some View {
+        switch bar.state {
+        case .minimised:
+            minimisedPill
+        case .idle:
+            IdleBarView(
+                prompt: $bar.prompt,
+                preparedTask: nil,
+                reviewReason: nil,
+                clarificationOptions: [],
+                onSubmit: { bar.submit() },
+                onDismiss: { bar.hide() },
+                onOpenPanel: onOpenPanel
+            )
+        case .understanding:
+            RunningPillView(
+                stage: 0,
+                totalStages: 1,
+                stageLabels: ["Understanding"],
+                elapsedSeconds: bar.elapsedSeconds,
+                onCancel: { bar.cancel() }
+            )
+        case .planned(let task):
+            IdleBarView(
+                prompt: $bar.prompt,
+                preparedTask: task,
+                reviewReason: nil,
+                clarificationOptions: [],
+                onSubmit: { bar.submit() },
+                onDismiss: { bar.hide() },
+                onOpenPanel: onOpenPanel
+            )
+        case .needsReview(let task, let reason):
+            IdleBarView(
+                prompt: $bar.prompt,
+                preparedTask: task,
+                reviewReason: reason,
+                clarificationOptions: clarificationOptions(for: task),
+                onSubmit: { bar.submit() },
+                onDismiss: { bar.hide() },
+                onOpenPanel: onOpenPanel,
+                onClarify: { bar.applyClarification($0) }
+            )
+        case .running(let stage, let total, let labels):
+            RunningPillView(
+                stage: stage,
+                totalStages: total,
+                stageLabels: labels,
+                elapsedSeconds: bar.elapsedSeconds,
+                onCancel: { bar.cancel() }
+            )
+        case .previewReady(let preview):
+            previewReadyPill(preview: preview)
+        case .done(let summary):
+            DoneBarView(
+                summary: summary,
+                onReveal: onReveal,
+                onDismiss: { bar.hide() }
+            )
+        case .refused(let prompt, let reason):
+            RefusedBarView(
+                prompt: prompt,
+                reason: reason,
+                suggestedPrompt: bar.suggestedPrompt(from: reason),
+                savedTo: nil, // future: refused-tasks log location
+                onEdit: { bar.edit(prompt: prompt) },
+                onUseSuggestion: { bar.useSuggestion(from: reason, fallback: prompt) },
+                onDismiss: { bar.hide() }
+            )
+        }
+    }
+
+    private var transitionIdentity: String {
+        switch bar.state {
+        case .minimised:
+            return "minimised"
+        case .idle:
+            return "idle"
+        case .understanding:
+            return "understanding"
+        case .planned(let task):
+            return "planned-\(task.id)"
+        case .needsReview(let task, let reason):
+            return "needs-review-\(task.id)-\(reason)"
+        case .running(let stage, let total, let labels):
+            return "running-\(stage)-\(total)-\(labels.joined(separator: "|"))"
+        case .previewReady(let preview):
+            return "preview-\(preview.id)"
+        case .done(let summary):
+            return "done-\(summary.id)"
+        case .refused(let prompt, let reason):
+            return "refused-\(prompt)-\(reason)"
+        }
+    }
+
+    private var barTransition: AnyTransition {
+        .asymmetric(
+            insertion: .scale(scale: 0.96, anchor: .center).combined(with: .opacity),
+            removal: .scale(scale: 0.98, anchor: .center).combined(with: .opacity)
         )
     }
 

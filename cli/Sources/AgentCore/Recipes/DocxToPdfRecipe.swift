@@ -33,10 +33,10 @@ public struct DocxToPdfRecipe: Recipe {
             throw AgentError.invalidPrompt("I can convert Word/DOCX files to PDF, but I need a folder. Try: `turn my Word docs on Desktop into PDFs`.")
         }
 
-        let folder = try context.pathPolicy.requireReadableFolder(folderToken)
-        let docxFiles = try directDocxFiles(in: folder)
+        let input = try resolveDocxInput(folderToken, context: context)
+        let docxFiles = input.files
         guard !docxFiles.isEmpty else {
-            throw AgentError.invalidPath("No .docx files found directly inside \(folder.path).")
+            throw AgentError.invalidPath("No .docx files found directly inside \(input.displayPath).")
         }
 
         let id = UUID()
@@ -52,7 +52,9 @@ public struct DocxToPdfRecipe: Recipe {
         }
 
         var warnings = ["Will write converted PDFs under \(outputDirectory.path)."]
-        if !context.docConverter.isAvailable {
+        if isMockConverter(context.docConverter) {
+            warnings.append("Using the documented mock PDF converter because LibreOffice is unavailable or mock mode was requested. Output files are demo PDFs, not true rendered documents.")
+        } else if !context.docConverter.isAvailable {
             warnings.append("LibreOffice is not installed; Run will fail unless AGENT_USES_COMPUTER_MOCK_DOC_CONVERSION=1 is set.")
         }
 
@@ -61,7 +63,7 @@ public struct DocxToPdfRecipe: Recipe {
             recipeName: name,
             prompt: prompt,
             inputSummary: [
-                "Folder: \(folder.path)",
+                "\(input.displayKind): \(input.displayPath)",
                 "DOCX files: \(docxFiles.count)",
                 "Converter: \(context.docConverter.modeDescription)"
             ],
@@ -70,7 +72,8 @@ public struct DocxToPdfRecipe: Recipe {
             safetyWarnings: warnings,
             stageLabels: ["Find DOCX files", "Convert to PDF", "Verify PDFs"],
             metadata: [
-                "folderPath": folder.path,
+                "inputPath": input.displayPath,
+                "inputKind": input.displayKind,
                 "docxPaths": PromptParsing.metadataList(docxFiles.map(\.path)),
                 "outputDirectory": outputDirectory.path,
                 "expectedPdfPaths": PromptParsing.metadataList(outputPaths.map(\.path))
@@ -140,6 +143,28 @@ public struct DocxToPdfRecipe: Recipe {
         return expectedPDFs
     }
 
+    private func resolveDocxInput(_ rawPath: String, context: AgentContext) throws -> DocxInput {
+        let candidate = context.pathPolicy.expandUserPath(rawPath)
+        if candidate.pathExtension.lowercased() == "docx" {
+            let file = try context.pathPolicy.requireReadableItem(rawPath)
+            let values = try file.resourceValues(forKeys: [.isRegularFileKey])
+            guard values.isRegularFile == true else {
+                throw AgentError.invalidPath("DOCX path is not a regular file: \(file.path)")
+            }
+            guard !file.lastPathComponent.hasPrefix("~$") else {
+                throw AgentError.invalidPath("That looks like a temporary Word lock file, not a document: \(file.path)")
+            }
+            return DocxInput(displayKind: "File", displayPath: file.path, files: [file])
+        }
+
+        let folder = try context.pathPolicy.requireReadableFolder(rawPath)
+        return DocxInput(displayKind: "Folder", displayPath: folder.path, files: try directDocxFiles(in: folder))
+    }
+
+    private func isMockConverter(_ converter: any DocConverter) -> Bool {
+        converter.modeDescription.localizedCaseInsensitiveContains("mock")
+    }
+
     private func directDocxFiles(in folder: URL) throws -> [URL] {
         let contents = try FileManager.default.contentsOfDirectory(
             at: folder,
@@ -159,6 +184,12 @@ public struct DocxToPdfRecipe: Recipe {
             }
     }
 
+    private struct DocxInput {
+        let displayKind: String
+        let displayPath: String
+        let files: [URL]
+    }
+
     private func verifyPDFs(_ pdfs: [URL]) throws {
         for pdf in pdfs {
             guard FileManager.default.fileExists(atPath: pdf.path) else {
@@ -173,9 +204,14 @@ public struct DocxToPdfRecipe: Recipe {
 
             let handle = try FileHandle(forReadingFrom: pdf)
             defer { try? handle.close() }
-            let header = String(data: handle.readData(ofLength: 4), encoding: .utf8)
+            let data = handle.readDataToEndOfFile()
+            let header = String(data: data.prefix(4), encoding: .utf8)
             guard header == "%PDF" else {
                 throw AgentError.verificationFailed("PDF header check failed: \(pdf.path)")
+            }
+            let text = String(data: data, encoding: .isoLatin1) ?? ""
+            guard text.contains("startxref"), text.contains("%%EOF") else {
+                throw AgentError.verificationFailed("PDF structure check failed: \(pdf.path)")
             }
         }
     }

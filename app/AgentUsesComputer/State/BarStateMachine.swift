@@ -59,7 +59,7 @@ final class BarStateMachine: ObservableObject {
     private var cancellables: Set<AnyCancellable> = []
 
     /// Auto-dismiss back to minimised after Done state holds for this long.
-    var autoDismissAfter: TimeInterval = 2.5
+    var autoDismissAfter: TimeInterval = 4.0
     private var autoDismissTask: Task<Void, Never>?
 
     init(model: AgentPanelModel) {
@@ -305,7 +305,7 @@ final class BarStateMachine: ObservableObject {
     private func scheduleAutoDismiss() {
         cancelAutoDismiss()
         autoDismissTask = Task { @MainActor [weak self] in
-            try? await Task.sleep(nanoseconds: UInt64((self?.autoDismissAfter ?? 2.5) * 1_000_000_000))
+            try? await Task.sleep(nanoseconds: UInt64((self?.autoDismissAfter ?? 4.0) * 1_000_000_000))
             guard !Task.isCancelled, let self else { return }
             if case .done = self.state { self.hide() }
         }
