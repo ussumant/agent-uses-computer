@@ -134,7 +134,7 @@ public struct Doctor {
             status: accessibilityTrusted ? .passed : .warning,
             message: accessibilityTrusted
                 ? "Accessibility permission is available for local Spotify search."
-                : "Local Spotify search needs Computer Use permission through Accessibility before it can send fixed keystrokes to Spotify. Click Enable Computer Use, then allow Agent Uses Computer or Xcode depending on how you launched it."
+                : "Local Spotify search needs Computer Use permission through Accessibility before it can send fixed keystrokes to Spotify. Click Enable Computer Use, then allow auc or Xcode depending on how you launched it."
         ))
 
         checks.append(DoctorCheck(

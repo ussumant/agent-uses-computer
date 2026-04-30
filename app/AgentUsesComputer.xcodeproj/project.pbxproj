@@ -66,6 +66,7 @@
 		E737856CB2D7AD6BADBA9AB7 /* InstrumentSerif-Regular.ttf in Resources */ = {isa = PBXBuildFile; fileRef = 5BF0C92EEC088C93E05A1352 /* InstrumentSerif-Regular.ttf */; };
 		E92261D9635804DF1799DBEF /* InstrumentSerif-Italic.ttf in Resources */ = {isa = PBXBuildFile; fileRef = B5266BB0F8BC9E19A45F5893 /* InstrumentSerif-Italic.ttf */; };
 		ED164AB13207501D0E9A98D6 /* VisualExtractionServices.swift in Sources */ = {isa = PBXBuildFile; fileRef = C2D367C4EBE19957D6530BDD /* VisualExtractionServices.swift */; };
+		F103E83D25D06D298CD5FBA9 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = BC8DE5FC53F110E60840820F /* Assets.xcassets */; };
 		F1F3DB8FCAA437E21E62838D /* MacPermissionChecker.swift in Sources */ = {isa = PBXBuildFile; fileRef = 84CCF4E099440C28536D8485 /* MacPermissionChecker.swift */; };
 		F9706778DF2E802576DEAF26 /* JSONValue.swift in Sources */ = {isa = PBXBuildFile; fileRef = 29372D55AF68051257FB64F2 /* JSONValue.swift */; };
 		FAD564AD0C6CE42B12149BC9 /* ScreenCapturePermissionProbe.swift in Sources */ = {isa = PBXBuildFile; fileRef = 51466814B1BBB88DED736358 /* ScreenCapturePermissionProbe.swift */; };
@@ -122,6 +123,7 @@
 		B15BD121F7C770A5A2593483 /* LLMPlanClient.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LLMPlanClient.swift; sourceTree = "<group>"; };
 		B5266BB0F8BC9E19A45F5893 /* InstrumentSerif-Italic.ttf */ = {isa = PBXFileReference; lastKnownFileType = file; path = "InstrumentSerif-Italic.ttf"; sourceTree = "<group>"; };
 		BC30F5A2EB22EA43DAA17827 /* HackerNewsToMarkdownRecipe.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HackerNewsToMarkdownRecipe.swift; sourceTree = "<group>"; };
+		BC8DE5FC53F110E60840820F /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		C2D367C4EBE19957D6530BDD /* VisualExtractionServices.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VisualExtractionServices.swift; sourceTree = "<group>"; };
 		C38AA88A4ECD3DF2B7CA7A21 /* PreparedTask.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PreparedTask.swift; sourceTree = "<group>"; };
 		C9233E44C6A9973B310BCB20 /* MediaPlaybackRecipe.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MediaPlaybackRecipe.swift; sourceTree = "<group>"; };
@@ -249,6 +251,7 @@
 		6F6C19C044149362881966E6 /* AgentUsesComputer */ = {
 			isa = PBXGroup;
 			children = (
+				BC8DE5FC53F110E60840820F /* Assets.xcassets */,
 				A94A6E5491C3C7C114C1277F /* Info.plist */,
 				4AA08FB41DADD95FB7A9C11B /* App */,
 				8E84F5A4C40AC84C782CF924 /* Input */,
@@ -410,6 +413,7 @@
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				F103E83D25D06D298CD5FBA9 /* Assets.xcassets in Resources */,
 				E92261D9635804DF1799DBEF /* InstrumentSerif-Italic.ttf in Resources */,
 				E737856CB2D7AD6BADBA9AB7 /* InstrumentSerif-Regular.ttf in Resources */,
 				0B2CEA2292941C18870689FC /* SpaceGrotesk-Bold.ttf in Resources */,
@@ -500,7 +504,7 @@
 				);
 				MACOSX_DEPLOYMENT_TARGET = 14.0;
 				PRODUCT_BUNDLE_IDENTIFIER = com.sumant.AgentUsesComputer;
-				PRODUCT_NAME = AgentUsesComputer;
+				PRODUCT_NAME = auc;
 				SDKROOT = macosx;
 				SWIFT_VERSION = 5.0;
 			};
@@ -518,7 +522,7 @@
 				);
 				MACOSX_DEPLOYMENT_TARGET = 14.0;
 				PRODUCT_BUNDLE_IDENTIFIER = com.sumant.AgentUsesComputer;
-				PRODUCT_NAME = AgentUsesComputer;
+				PRODUCT_NAME = auc;
 				SDKROOT = macosx;
 				SWIFT_VERSION = 5.0;
 			};

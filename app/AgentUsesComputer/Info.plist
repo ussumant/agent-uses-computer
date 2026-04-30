@@ -7,7 +7,7 @@
 	<key>CFBundleDevelopmentRegion</key>
 	<string>$(DEVELOPMENT_LANGUAGE)</string>
 	<key>CFBundleDisplayName</key>
-	<string>Agent Uses Computer</string>
+	<string>auc</string>
 	<key>CFBundleExecutable</key>
 	<string>$(EXECUTABLE_NAME)</string>
 	<key>CFBundleIdentifier</key>
@@ -27,12 +27,12 @@
 	<key>LSUIElement</key>
 	<true/>
 	<key>NSAppleEventsUsageDescription</key>
-	<string>Agent Uses Computer sends Apple Events only for registered app capabilities, such as asking Spotify to play or verify a requested track.</string>
+	<string>auc sends Apple Events only for registered app capabilities, such as asking Spotify to play or verify a requested track.</string>
 	<key>NSDesktopFolderUsageDescription</key>
-	<string>Agent Uses Computer reads Desktop folders only when you include them in a confirmed file workflow.</string>
+	<string>auc reads Desktop folders only when you include them in a confirmed file workflow.</string>
 	<key>NSDocumentsFolderUsageDescription</key>
-	<string>Agent Uses Computer reads Documents folders only when you include them in a confirmed file workflow.</string>
+	<string>auc reads Documents folders only when you include them in a confirmed file workflow.</string>
 	<key>NSDownloadsFolderUsageDescription</key>
-	<string>Agent Uses Computer reads Downloads folders only when you include them in a confirmed file workflow.</string>
+	<string>auc reads Downloads folders only when you include them in a confirmed file workflow.</string>
 </dict>
 </plist>

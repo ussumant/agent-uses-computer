@@ -156,7 +156,7 @@ public struct LiveScreenCaptureClient: ScreenCaptureClient {
             [.boundsIgnoreFraming, .bestResolution]
         ) else {
             throw AgentError.executionFailed(
-                "Could not capture the Spotify window. Click Enable Screen Recording, allow Agent Uses Computer or Xcode in System Settings > Privacy & Security > Screen Recording, then quit and relaunch the app."
+                "Could not capture the Spotify window. Click Enable Screen Recording, allow auc or Xcode in System Settings > Privacy & Security > Screen Recording, then quit and relaunch the app."
             )
         }
 

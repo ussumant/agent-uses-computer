@@ -12,14 +12,14 @@ struct AgentUsesComputerApp: App {
         }
         .menuBarExtraStyle(.window)
 
-        WindowGroup("Agent Uses Computer", id: "agent-panel") {
+        WindowGroup("auc", id: "agent-panel") {
             AgentPanelView(model: appDelegate.model)
                 .frame(width: 460, height: 680)
         }
         .defaultSize(width: 460, height: 680)
         .commands {
             CommandGroup(replacing: .appTermination) {
-                Button("Quit Agent Uses Computer") {
+                Button("Quit auc") {
                     NSApp.terminate(nil)
                 }
                 .keyboardShortcut("q")
@@ -109,7 +109,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, ObservableObject {
                 backing: .buffered,
                 defer: false
             )
-            panelWindow.title = "Agent Uses Computer"
+            panelWindow.title = "auc"
             panelWindow.contentView = hostingView
             panelWindow.isReleasedWhenClosed = false
             panelWindow.center()

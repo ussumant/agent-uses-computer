@@ -160,7 +160,7 @@ struct AgentPanelView: View {
         HStack {
             VStack(alignment: .leading, spacing: 2) {
                 HStack(spacing: 8) {
-                    Text("Agent Uses Computer")
+                    Text("auc")
                         .font(.headline)
                         .foregroundStyle(DesignTokens.Colors.n900)
                     if model.isDemoMode {
@@ -203,7 +203,7 @@ struct AgentPanelView: View {
                 Image(systemName: "power")
             }
             .buttonStyle(.borderless)
-            .help("Quit Agent Uses Computer")
+            .help("Quit auc")
         }
     }
 

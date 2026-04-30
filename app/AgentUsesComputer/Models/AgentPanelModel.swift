@@ -435,13 +435,13 @@ final class AgentPanelModel: ObservableObject {
         openPrivacySettings(anchor: "Privacy_Accessibility")
         markPermission(
             .accessibility,
-            event: .waiting(message: "Accessibility settings are open. Enable Agent Uses Computer or Xcode, then return here to recheck."),
+            event: .waiting(message: "Accessibility settings are open. Enable auc or Xcode, then return here to recheck."),
             now: Date()
         )
         watchPermissionChanges(
             kind: .accessibility,
             targetCheckID: "spotify-ui-automation",
-            waitingMessage: "Still waiting on Computer Use permission. Enable Agent Uses Computer or Xcode in Accessibility, then quit/reopen if macOS does not refresh immediately."
+            waitingMessage: "Still waiting on Computer Use permission. Enable auc or Xcode in Accessibility, then quit/reopen if macOS does not refresh immediately."
         )
     }
 
@@ -449,13 +449,13 @@ final class AgentPanelModel: ObservableObject {
         openPrivacySettings(anchor: "Privacy_ScreenCapture")
         markPermission(
             .screenRecording,
-            event: .waiting(message: "Screen Recording settings are open. Enable Agent Uses Computer or Xcode, then return here to recheck."),
+            event: .waiting(message: "Screen Recording settings are open. Enable auc or Xcode, then return here to recheck."),
             now: Date()
         )
         watchPermissionChanges(
             kind: .screenRecording,
             targetCheckID: "screen-recording",
-            waitingMessage: "Still waiting on Screen Recording. Enable Agent Uses Computer or Xcode, then quit/reopen if macOS does not refresh immediately."
+            waitingMessage: "Still waiting on Screen Recording. Enable auc or Xcode, then quit/reopen if macOS does not refresh immediately."
         )
     }
 
@@ -489,7 +489,7 @@ final class AgentPanelModel: ObservableObject {
         watchPermissionChanges(
             kind: .accessibility,
             targetCheckID: "spotify-ui-automation",
-            waitingMessage: "Still waiting on Computer Use permission. Enable Agent Uses Computer or Xcode in Accessibility, then quit/reopen if macOS does not refresh immediately."
+            waitingMessage: "Still waiting on Computer Use permission. Enable auc or Xcode in Accessibility, then quit/reopen if macOS does not refresh immediately."
         )
     }
 
@@ -508,13 +508,13 @@ final class AgentPanelModel: ObservableObject {
                 kCGNullWindowID,
                 [.bestResolution]
             )
-            permissionNudgeMessage = "macOS may ask you to add or toggle Agent Uses Computer or Xcode in Screen Recording. After enabling it, quit and relaunch the app."
+            permissionNudgeMessage = "macOS may ask you to add or toggle auc or Xcode in Screen Recording. After enabling it, quit and relaunch the app."
         }
         openPrivacySettings(anchor: "Privacy_ScreenCapture")
         watchPermissionChanges(
             kind: .screenRecording,
             targetCheckID: "screen-recording",
-            waitingMessage: "Still waiting on Screen Recording permission. Enable Agent Uses Computer or Xcode in Screen Recording, then quit/reopen if macOS does not refresh immediately."
+            waitingMessage: "Still waiting on Screen Recording permission. Enable auc or Xcode in Screen Recording, then quit/reopen if macOS does not refresh immediately."
         )
     }
 
@@ -538,7 +538,7 @@ final class AgentPanelModel: ObservableObject {
             "- \($0.name): \($0.status.rawValue) - \($0.message)"
         }
         let text = ([
-            "Agent Uses Computer permission diagnostics",
+            "auc permission diagnostics",
             "",
             "Permission flows:",
         ] + flowLines + [

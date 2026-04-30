@@ -3,7 +3,7 @@ set -euo pipefail
 
 MODE="${1:-run}"
 DEMO_MODE=0
-APP_NAME="AgentUsesComputer"
+APP_NAME="auc"
 PROJECT="app/AgentUsesComputer.xcodeproj"
 SCHEME="AgentUsesComputer"
 DERIVED_DATA=".build/xcode-derived"
@@ -18,7 +18,7 @@ usage() {
 }
 
 stop_app() {
-  osascript -e 'quit app "AgentUsesComputer"' >/dev/null 2>&1 || true
+  osascript -e 'quit app "auc"' >/dev/null 2>&1 || true
   pkill -x "$APP_NAME" >/dev/null 2>&1 || true
 }
 

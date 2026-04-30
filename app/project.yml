@@ -12,16 +12,16 @@ targets:
     info:
       path: AgentUsesComputer/Info.plist
       properties:
-        CFBundleDisplayName: Agent Uses Computer
+        CFBundleDisplayName: auc
         LSApplicationCategoryType: public.app-category.productivity
         LSUIElement: true
-        NSAppleEventsUsageDescription: Agent Uses Computer sends Apple Events only for registered app capabilities, such as asking Spotify to play or verify a requested track.
-        NSDesktopFolderUsageDescription: Agent Uses Computer reads Desktop folders only when you include them in a confirmed file workflow.
-        NSDocumentsFolderUsageDescription: Agent Uses Computer reads Documents folders only when you include them in a confirmed file workflow.
-        NSDownloadsFolderUsageDescription: Agent Uses Computer reads Downloads folders only when you include them in a confirmed file workflow.
+        NSAppleEventsUsageDescription: auc sends Apple Events only for registered app capabilities, such as asking Spotify to play or verify a requested track.
+        NSDesktopFolderUsageDescription: auc reads Desktop folders only when you include them in a confirmed file workflow.
+        NSDocumentsFolderUsageDescription: auc reads Documents folders only when you include them in a confirmed file workflow.
+        NSDownloadsFolderUsageDescription: auc reads Downloads folders only when you include them in a confirmed file workflow.
         ATSApplicationFontsPath: Resources/Fonts
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.sumant.AgentUsesComputer
-        PRODUCT_NAME: AgentUsesComputer
+        PRODUCT_NAME: auc
         SWIFT_VERSION: 5.0

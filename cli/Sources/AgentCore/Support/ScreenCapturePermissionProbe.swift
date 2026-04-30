@@ -55,7 +55,7 @@ public struct LiveScreenCapturePermissionProbe: ScreenCapturePermissionProbe {
         guard CGPreflightScreenCaptureAccess() else {
             return ScreenCaptureProbeResult(
                 status: .notGranted,
-                message: "Screen Recording is not granted yet. Click Enable Screen Recording, allow Agent Uses Computer or Xcode, then quit/reopen and recheck."
+                message: "Screen Recording is not granted yet. Click Enable Screen Recording, allow auc or Xcode, then quit/reopen and recheck."
             )
         }
 

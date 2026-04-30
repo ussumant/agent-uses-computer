@@ -36,7 +36,7 @@ struct IdleBarView: View {
                     )
                     .animation(DesignTokens.AnimationToken.easeFirm, value: inputFocused)
 
-                TextField("Tell Agent Uses Computer what to do...", text: $prompt)
+                TextField("Tell auc what to do...", text: $prompt)
                     .textFieldStyle(.plain)
                     .font(DesignTokens.Typography.body(17))
                     .foregroundStyle(DesignTokens.Colors.n900)

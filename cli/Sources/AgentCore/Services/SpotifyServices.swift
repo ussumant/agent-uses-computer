@@ -198,7 +198,7 @@ public struct LiveSpotifyAppClient: SpotifyAppClient {
             _ = try runAppleScript(script)
         } catch {
             throw AgentError.executionFailed(
-                "Spotify local search could not be automated. Click Enable Computer Use in Settings, allow Agent Uses Computer or Xcode in System Settings > Privacy & Security > Accessibility and Automation, then try again. Details: \(error.localizedDescription)"
+                "Spotify local search could not be automated. Click Enable Computer Use in Settings, allow auc or Xcode in System Settings > Privacy & Security > Accessibility and Automation, then try again. Details: \(error.localizedDescription)"
             )
         }
     }
