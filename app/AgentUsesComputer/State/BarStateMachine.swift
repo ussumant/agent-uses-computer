@@ -88,11 +88,9 @@ final class BarStateMachine: ObservableObject {
         model.submitPrompt()
     }
 
-    /// Cancel a running task (best-effort: clears local state; engine cancellation TBD).
+    /// Cancel the current prepare/run/save operation.
     func cancel() {
-        // V1 engine doesn't expose run cancellation; we just minimise.
-        // M2 will plumb cancellation through AgentRunner.
-        hide()
+        model.cancelCurrentRun()
     }
 
     func edit(prompt originalPrompt: String) {

@@ -7,6 +7,7 @@ public enum TaskEventKind: String, Equatable {
     case progress
     case verificationPassed
     case verificationFailed
+    case cancelled
     case completed
 }
 

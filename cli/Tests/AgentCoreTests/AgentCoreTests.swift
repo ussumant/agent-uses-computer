@@ -332,6 +332,32 @@ final class AgentCoreTests: XCTestCase {
         XCTAssertEqual(summary.elapsedSeconds, 3)
     }
 
+    func testTaskRunSummaryMarksCancelled() {
+        let task = PreparedTask(
+            id: UUID(),
+            recipeName: "DemoRecipe",
+            prompt: "do the thing",
+            inputSummary: ["Input: demo"],
+            outputPaths: [],
+            dryRunSummary: ["Work"],
+            stageLabels: ["Work", "Verify"],
+            metadata: [:],
+            createdAt: Date(timeIntervalSince1970: 10)
+        )
+        let events = [
+            TaskEvent(kind: .started, stage: "start", message: "Starting", progress: 0, date: Date(timeIntervalSince1970: 11)),
+            TaskEvent(kind: .stageChanged, stage: "Work", message: "Working", progress: 0.4, date: Date(timeIntervalSince1970: 12)),
+            TaskEvent(kind: .cancelled, stage: "cancelled", message: "Cancelled by user.", progress: 0.4, date: Date(timeIntervalSince1970: 13))
+        ]
+
+        let summary = TaskRunSummary.make(task: task, events: events, finishedAt: Date(timeIntervalSince1970: 14))
+
+        XCTAssertFalse(summary.succeeded)
+        XCTAssertEqual(summary.verificationStatus, .cancelled)
+        XCTAssertEqual(summary.verifierMessage, "Cancelled by user.")
+        XCTAssertNil(summary.errorMessage)
+    }
+
     func testTaskStageStatesAdvanceFromEvents() {
         let labels = ["Scan files", "Create zip", "Verify archive"]
         let events = [
@@ -343,6 +369,48 @@ final class AgentCoreTests: XCTestCase {
         let states = TaskStageState.states(labels: labels, events: events)
 
         XCTAssertEqual(states.map(\.status), [.passed, .passed, .passed])
+    }
+
+    func testTaskStageStatesMarkRunningStageFailedWhenCancelled() {
+        let labels = ["Scan files", "Create zip", "Verify archive"]
+        let events = [
+            TaskEvent(kind: .stageChanged, stage: "Scan files", message: "Scanning", progress: 0.2),
+            TaskEvent(kind: .stageChanged, stage: "Create zip", message: "Zipping", progress: 0.5),
+            TaskEvent(kind: .cancelled, stage: "cancelled", message: "Cancelled by user.", progress: 0.5)
+        ]
+
+        let states = TaskStageState.states(labels: labels, events: events)
+
+        XCTAssertEqual(states.map(\.status), [.passed, .failed, .pending])
+    }
+
+    func testAgentRunnerCancelsProducerWhenStreamConsumerCancels() async throws {
+        let root = try makeTempRoot()
+        let probe = CancellationProbe()
+        let runner = AgentRunner(
+            recipes: [SlowCancellableRecipe(probe: probe)],
+            context: makeContext(root: root),
+            llmPlanClient: nil
+        )
+        let task = try await runner.prepare(prompt: "run slowly")
+
+        let collector = Task { () -> [TaskEvent] in
+            var events: [TaskEvent] = []
+            for await event in runner.run(task: task) {
+                events.append(event)
+                if event.kind == .stageChanged {
+                    break
+                }
+            }
+            return events
+        }
+
+        let events = await collector.value
+        try await Task.sleep(nanoseconds: 100_000_000)
+
+        let didCancel = await probe.wasCancelled()
+        XCTAssertTrue(events.contains { $0.kind == .stageChanged })
+        XCTAssertTrue(didCancel)
     }
 
     func testDoctorReportsMissingLibreOfficeAsWarning() async throws {
@@ -1302,6 +1370,61 @@ final class AgentCoreTests: XCTestCase {
 private struct FakeMacPermissionChecker: MacPermissionChecker {
     var accessibilityTrusted = true
     var screenCaptureTrusted = true
+}
+
+private actor CancellationProbe {
+    private var cancelled = false
+
+    func markCancelled() {
+        cancelled = true
+    }
+
+    func wasCancelled() -> Bool {
+        cancelled
+    }
+}
+
+private struct SlowCancellableRecipe: Recipe {
+    let name = "SlowCancellable"
+    let descriptor = RecipeDescriptor(
+        name: "SlowCancellable",
+        displayName: "Slow Cancellable",
+        summary: "waits until cancelled",
+        examples: ["run slowly"],
+        intentKeywords: ["slowly"],
+        missingParameterMessage: "No missing parameters."
+    )
+    let probe: CancellationProbe
+
+    func prepare(prompt: String, context: AgentContext) throws -> PreparedTask? {
+        PreparedTask(
+            id: UUID(),
+            recipeName: name,
+            prompt: prompt,
+            inputSummary: ["Prompt: \(prompt)"],
+            outputPaths: [],
+            dryRunSummary: ["Wait for cancellation"],
+            safetyWarnings: [],
+            stageLabels: ["Wait"],
+            metadata: [:],
+            createdAt: Date()
+        )
+    }
+
+    func run(
+        task: PreparedTask,
+        context: AgentContext,
+        emit: @escaping (TaskEvent) -> Void
+    ) async throws -> [URL] {
+        emit(TaskEvent(kind: .stageChanged, stage: "Wait", message: "Waiting", progress: 0.4))
+        do {
+            try await Task.sleep(nanoseconds: 5_000_000_000)
+        } catch is CancellationError {
+            await probe.markCancelled()
+            throw CancellationError()
+        }
+        return []
+    }
 }
 
 private struct FakeScreenCapturePermissionProbe: ScreenCapturePermissionProbe {

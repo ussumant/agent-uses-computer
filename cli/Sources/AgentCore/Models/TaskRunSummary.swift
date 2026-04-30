@@ -3,6 +3,7 @@ import Foundation
 public enum TaskRunVerificationStatus: String, Codable, Equatable {
     case passed
     case failed
+    case cancelled
     case notRun
 }
 
@@ -73,10 +74,13 @@ public struct TaskRunSummary: Identifiable, Codable, Equatable {
         let startedAt = events.first(where: { $0.kind == .started })?.date ?? task.createdAt
         let verificationPassed = events.last(where: { $0.kind == .verificationPassed })
         let verificationFailed = events.last(where: { $0.kind == .verificationFailed })
+        let cancelled = events.last(where: { $0.kind == .cancelled })
         let completed = events.last(where: { $0.kind == .completed })
 
         let status: TaskRunVerificationStatus
-        if verificationPassed != nil {
+        if cancelled != nil {
+            status = .cancelled
+        } else if verificationPassed != nil {
             status = .passed
         } else if verificationFailed != nil {
             status = .failed
@@ -98,6 +102,7 @@ public struct TaskRunSummary: Identifiable, Codable, Equatable {
             verificationStatus: status,
             verifierMessage: verificationPassed?.message
                 ?? verificationFailed?.message
+                ?? cancelled?.message
                 ?? "Verifier did not run.",
             errorMessage: verificationFailed?.message,
             intentSummary: task.intentAnalysis?.normalizedIntent,

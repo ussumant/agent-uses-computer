@@ -45,7 +45,7 @@ struct DoneBarView: View {
         )
         .overlay(
             RoundedRectangle(cornerRadius: DesignTokens.Radius.xl)
-                .stroke(DesignTokens.Colors.success.opacity(0.30), lineWidth: 0.5)
+                .stroke(statusColor.opacity(0.30), lineWidth: 0.5)
         )
         .onAppear { animateIn() }
     }
@@ -56,7 +56,7 @@ struct DoneBarView: View {
             checkIcon
 
             VStack(alignment: .leading, spacing: 4) {
-                Text(summary.succeeded ? "Verified" : "Needs attention")
+                Text(title)
                     .font(.custom(DesignTokens.Typography.spaceGroteskBold, size: 19))
                     .foregroundStyle(DesignTokens.Colors.n900)
 
@@ -81,25 +81,53 @@ struct DoneBarView: View {
     private var checkIcon: some View {
         ZStack {
             Circle()
-                .fill(DesignTokens.Colors.success.opacity(0.18))
+                .fill(statusColor.opacity(0.18))
                 .frame(width: 30, height: 30)
             Circle()
-                .stroke(DesignTokens.Colors.success.opacity(0.45), lineWidth: 0.5)
+                .stroke(statusColor.opacity(0.45), lineWidth: 0.5)
                 .frame(width: 30, height: 30)
-            Path { p in
-                p.move(to:    CGPoint(x: 6, y: 14.4))
-                p.addLine(to: CGPoint(x: 12, y: 20))
-                p.addLine(to: CGPoint(x: 22, y: 8.8))
+            if summary.verificationStatus == .cancelled {
+                Image(systemName: "stop.fill")
+                    .font(.system(size: 12, weight: .bold))
+                    .foregroundStyle(statusColor)
+            } else {
+                Path { p in
+                    p.move(to:    CGPoint(x: 6, y: 14.4))
+                    p.addLine(to: CGPoint(x: 12, y: 20))
+                    p.addLine(to: CGPoint(x: 22, y: 8.8))
+                }
+                .trim(from: 0, to: checkProgress)
+                .stroke(
+                    statusColor,
+                    style: StrokeStyle(lineWidth: 2.2, lineCap: .round, lineJoin: .round)
+                )
+                .frame(width: 28, height: 28)
             }
-            .trim(from: 0, to: checkProgress)
-            .stroke(
-                DesignTokens.Colors.success,
-                style: StrokeStyle(lineWidth: 2.2, lineCap: .round, lineJoin: .round)
-            )
-            .frame(width: 28, height: 28)
         }
         .scaleEffect(checkScale)
         .opacity(checkOpacity)
+    }
+
+    private var title: String {
+        switch summary.verificationStatus {
+        case .passed:
+            "Verified"
+        case .cancelled:
+            "Cancelled"
+        case .failed, .notRun:
+            "Needs attention"
+        }
+    }
+
+    private var statusColor: Color {
+        switch summary.verificationStatus {
+        case .passed:
+            DesignTokens.Colors.success
+        case .cancelled:
+            DesignTokens.Colors.warning
+        case .failed, .notRun:
+            DesignTokens.Colors.warning
+        }
     }
 
     @ViewBuilder

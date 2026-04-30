@@ -1128,6 +1128,8 @@ private struct EventTimelineView: View {
             "checkmark.seal.fill"
         case .verificationFailed:
             "xmark.octagon.fill"
+        case .cancelled:
+            "stop.circle.fill"
         case .completed:
             "flag.checkered"
         }
@@ -1139,6 +1141,8 @@ private struct EventTimelineView: View {
             .green
         case .verificationFailed:
             .red
+        case .cancelled:
+            .orange
         default:
             .secondary
         }
@@ -1352,12 +1356,12 @@ private struct TruthCardView: View {
 
         VStack(alignment: .leading, spacing: 12) {
             HStack(alignment: .center, spacing: 12) {
-                Image(systemName: summary.succeeded ? "checkmark.seal.fill" : "xmark.octagon.fill")
+                Image(systemName: statusSymbol)
                     .font(.system(size: 30, weight: .semibold))
-                    .foregroundStyle(summary.succeeded ? .green : .red)
+                    .foregroundStyle(statusColor)
 
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(summary.succeeded ? "Verified Complete" : "Needs Attention")
+                    Text(statusTitle)
                         .font(.title3.weight(.semibold))
                     Text(summary.verifierMessage)
                         .font(.caption)
@@ -1429,10 +1433,43 @@ private struct TruthCardView: View {
             }
         }
         .padding(14)
-        .background(summary.succeeded ? .green.opacity(0.10) : .red.opacity(0.06), in: RoundedRectangle(cornerRadius: 8))
+        .background(statusColor.opacity(summary.succeeded ? 0.10 : 0.06), in: RoundedRectangle(cornerRadius: 8))
         .overlay {
             RoundedRectangle(cornerRadius: 8)
-                .stroke(summary.succeeded ? .green.opacity(0.35) : .red.opacity(0.30))
+                .stroke(statusColor.opacity(summary.succeeded ? 0.35 : 0.30))
+        }
+    }
+
+    private var statusTitle: String {
+        switch summary.verificationStatus {
+        case .passed:
+            "Verified Complete"
+        case .cancelled:
+            "Cancelled"
+        case .failed, .notRun:
+            "Needs Attention"
+        }
+    }
+
+    private var statusSymbol: String {
+        switch summary.verificationStatus {
+        case .passed:
+            "checkmark.seal.fill"
+        case .cancelled:
+            "stop.circle.fill"
+        case .failed, .notRun:
+            "xmark.octagon.fill"
+        }
+    }
+
+    private var statusColor: Color {
+        switch summary.verificationStatus {
+        case .passed:
+            .green
+        case .cancelled:
+            .orange
+        case .failed, .notRun:
+            .red
         }
     }
 }

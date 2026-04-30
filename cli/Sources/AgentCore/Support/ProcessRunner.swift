@@ -1,4 +1,5 @@
 import Foundation
+import Darwin
 
 struct ProcessResult {
     let terminationStatus: Int32
@@ -34,7 +35,20 @@ enum ProcessRunner {
             stdin.fileHandleForWriting.write(Data(standardInput.utf8))
             try? stdin.fileHandleForWriting.close()
         }
-        process.waitUntilExit()
+
+        while process.isRunning {
+            if Task.isCancelled {
+                process.terminate()
+                for _ in 0..<50 where process.isRunning {
+                    Thread.sleep(forTimeInterval: 0.02)
+                }
+                if process.isRunning {
+                    Darwin.kill(process.processIdentifier, SIGKILL)
+                }
+                throw CancellationError()
+            }
+            Thread.sleep(forTimeInterval: 0.02)
+        }
 
         let outputData = stdout.fileHandleForReading.readDataToEndOfFile()
         let errorData = stderr.fileHandleForReading.readDataToEndOfFile()

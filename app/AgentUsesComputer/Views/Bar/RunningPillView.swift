@@ -102,9 +102,21 @@ struct RunningPillView: View {
                         .font(DesignTokens.Typography.mono(10.5))
                         .foregroundStyle(DesignTokens.Colors.primaryLight.opacity(0.85))
                         .monospacedDigit()
+
+                    Button {
+                        onCancel()
+                    } label: {
+                        Image(systemName: "xmark")
+                            .font(.system(size: 9, weight: .bold))
+                            .frame(width: 18, height: 18)
+                    }
+                    .buttonStyle(.plain)
+                    .foregroundStyle(DesignTokens.Colors.warning)
+                    .background(DesignTokens.Colors.warning.opacity(0.12), in: Circle())
+                    .help("Cancel current task")
                 }
                 .padding(.leading, 12)
-                .padding(.trailing, 16)
+                .padding(.trailing, 8)
             }
             .frame(width: pillWidth, height: pillHeight)
             .contentShape(Rectangle())
@@ -142,7 +154,7 @@ struct RunningPillView: View {
                     .font(DesignTokens.Typography.body(10.5).smallCaps())
                     .foregroundStyle(DesignTokens.Colors.n500)
                 Spacer()
-                Button("Cancel") {
+                Button("Stop") {
                     onCancel()
                 }
                 .buttonStyle(.plain)

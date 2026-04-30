@@ -58,6 +58,13 @@ public struct TaskStageState: Identifiable, Codable, Equatable {
                 } else if let running = statuses.firstIndex(of: .running) {
                     statuses[running] = .failed
                 }
+            case .cancelled:
+                let indexToFail = statuses.firstIndex(of: .running)
+                    ?? statuses.firstIndex(of: .pending)
+                    ?? statuses.indices.last
+                if let indexToFail {
+                    statuses[indexToFail] = .failed
+                }
             case .completed:
                 if event.stage == "complete" {
                     for position in statuses.indices where statuses[position] != .failed {

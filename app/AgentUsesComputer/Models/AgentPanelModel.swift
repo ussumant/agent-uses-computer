@@ -29,6 +29,10 @@ final class AgentPanelModel: ObservableObject {
     private let permissionPollAttempts = 15
     private let permissionPollInterval: UInt64 = 2_000_000_000
     private var permissionWatchTasks: [PermissionKind: Task<Void, Never>] = [:]
+    private var activePrepareTask: Task<Void, Never>?
+    private var activeRunTask: Task<Void, Never>?
+    private var activeSaveTask: Task<Void, Never>?
+    private var activeOperationID: UUID?
 
     init(context: AgentContext = .live()) {
         self.context = context
@@ -100,6 +104,7 @@ final class AgentPanelModel: ObservableObject {
 
     func prepare() {
         guard canPrepare else { return }
+        cancelActiveOperation()
         isPreparing = true
         errorMessage = nil
         preparedTask = nil
@@ -108,20 +113,34 @@ final class AgentPanelModel: ObservableObject {
         extractionPreview = nil
 
         let prompt = prompt
-        Task {
+        let operationID = beginOperation()
+        activePrepareTask = Task { @MainActor in
             do {
                 let task = try await runner.prepare(prompt: prompt)
+                guard isCurrentOperation(operationID), !Task.isCancelled else { return }
                 preparedTask = task
                 handlePreparedTaskSideEffects(task)
+                isPreparing = false
+                activePrepareTask = nil
+                finishOperation(operationID)
+            } catch is CancellationError {
+                guard isCurrentOperation(operationID) else { return }
+                isPreparing = false
+                activePrepareTask = nil
+                finishOperation(operationID)
             } catch {
+                guard isCurrentOperation(operationID) else { return }
                 errorMessage = displayMessage(for: error)
+                isPreparing = false
+                activePrepareTask = nil
+                finishOperation(operationID)
             }
-            isPreparing = false
         }
     }
 
     func submitPrompt() {
         guard canSubmit else { return }
+        cancelActiveOperation()
         isPreparing = true
         errorMessage = nil
         preparedTask = nil
@@ -130,19 +149,31 @@ final class AgentPanelModel: ObservableObject {
         extractionPreview = nil
 
         let prompt = prompt
-        Task {
+        let operationID = beginOperation()
+        activePrepareTask = Task { @MainActor in
             do {
                 let task = try await runner.prepare(prompt: prompt)
+                guard isCurrentOperation(operationID), !Task.isCancelled else { return }
                 preparedTask = task
                 handlePreparedTaskSideEffects(task)
                 isPreparing = false
+                activePrepareTask = nil
+                finishOperation(operationID)
 
                 if task.isExecutable && (task.intentAnalysis?.canExecute ?? true) {
                     run(task: task)
                 }
+            } catch is CancellationError {
+                guard isCurrentOperation(operationID) else { return }
+                isPreparing = false
+                activePrepareTask = nil
+                finishOperation(operationID)
             } catch {
+                guard isCurrentOperation(operationID) else { return }
                 errorMessage = displayMessage(for: error)
                 isPreparing = false
+                activePrepareTask = nil
+                finishOperation(operationID)
             }
         }
     }
@@ -154,14 +185,17 @@ final class AgentPanelModel: ObservableObject {
 
     private func run(task preparedTask: PreparedTask) {
         guard !isRunning else { return }
+        cancelActiveOperation()
         isRunning = true
         errorMessage = nil
         events = []
         runSummary = nil
         extractionPreview = nil
 
-        Task {
+        let operationID = beginOperation()
+        activeRunTask = Task { @MainActor in
             for await event in runner.run(task: preparedTask) {
+                guard isCurrentOperation(operationID), !Task.isCancelled else { return }
                 events.append(event)
                 if let preview = event.extractionPreview {
                     extractionPreview = preview
@@ -170,6 +204,7 @@ final class AgentPanelModel: ObservableObject {
                     errorMessage = event.message
                 }
             }
+            guard isCurrentOperation(operationID), !Task.isCancelled else { return }
             if preparedTask.recipeName != PlanningPipeline.visualExtractionRecipeName || extractionPreview == nil {
                 let summary = TaskRunSummary.make(task: preparedTask, events: events)
                 runSummary = summary
@@ -177,24 +212,34 @@ final class AgentPanelModel: ObservableObject {
                 runHistory = historyStore.load()
             }
             isRunning = false
+            activeRunTask = nil
+            finishOperation(operationID)
         }
     }
 
     func saveExtractionPreview() {
         guard let preparedTask, let extractionPreview, !isRunning else { return }
+        cancelActiveOperation()
         isRunning = true
         errorMessage = nil
 
-        Task {
+        let operationID = beginOperation()
+        activeSaveTask = Task { @MainActor in
             do {
                 let summary = try runner.saveExtractionPreview(extractionPreview, for: preparedTask)
+                guard isCurrentOperation(operationID), !Task.isCancelled else { return }
                 runSummary = summary
                 try? historyStore.append(summary)
                 runHistory = historyStore.load()
+            } catch is CancellationError {
+                guard isCurrentOperation(operationID) else { return }
             } catch {
+                guard isCurrentOperation(operationID) else { return }
                 errorMessage = displayMessage(for: error)
             }
             isRunning = false
+            activeSaveTask = nil
+            finishOperation(operationID)
         }
     }
 
@@ -204,11 +249,47 @@ final class AgentPanelModel: ObservableObject {
     }
 
     func reset() {
+        cancelActiveOperation()
         preparedTask = nil
         events = []
         errorMessage = nil
         runSummary = nil
         extractionPreview = nil
+    }
+
+    func cancelCurrentRun() {
+        guard isPreparing || isRunning else { return }
+
+        let shouldSummarize = isRunning
+        let taskToSummarize = preparedTask
+        activePrepareTask?.cancel()
+        activeRunTask?.cancel()
+        activeSaveTask?.cancel()
+        activePrepareTask = nil
+        activeRunTask = nil
+        activeSaveTask = nil
+        activeOperationID = nil
+
+        isPreparing = false
+        isRunning = false
+        errorMessage = nil
+        extractionPreview = nil
+
+        guard shouldSummarize, let taskToSummarize else {
+            return
+        }
+
+        let cancelledEvent = TaskEvent(
+            kind: .cancelled,
+            stage: "cancelled",
+            message: "Cancelled by user.",
+            progress: events.last?.progress ?? 0
+        )
+        events.append(cancelledEvent)
+        let summary = TaskRunSummary.make(task: taskToSummarize, events: events)
+        runSummary = summary
+        try? historyStore.append(summary)
+        runHistory = historyStore.load()
     }
 
     func toggleSettings() {
@@ -444,6 +525,32 @@ final class AgentPanelModel: ObservableObject {
             return
         }
         NSWorkspace.shared.open(url)
+    }
+
+    private func beginOperation() -> UUID {
+        let id = UUID()
+        activeOperationID = id
+        return id
+    }
+
+    private func isCurrentOperation(_ id: UUID) -> Bool {
+        activeOperationID == id
+    }
+
+    private func finishOperation(_ id: UUID) {
+        if activeOperationID == id {
+            activeOperationID = nil
+        }
+    }
+
+    private func cancelActiveOperation() {
+        activePrepareTask?.cancel()
+        activeRunTask?.cancel()
+        activeSaveTask?.cancel()
+        activePrepareTask = nil
+        activeRunTask = nil
+        activeSaveTask = nil
+        activeOperationID = nil
     }
 
     private func watchPermissionChanges(

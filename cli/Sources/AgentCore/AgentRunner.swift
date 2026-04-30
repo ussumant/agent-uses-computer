@@ -61,12 +61,13 @@ public final class AgentRunner {
 
     public func run(task: PreparedTask) -> AsyncStream<TaskEvent> {
         AsyncStream { continuation in
-            Task {
+            let worker = Task {
                 func emit(_ event: TaskEvent) {
                     continuation.yield(event)
                 }
 
                 do {
+                    try Task.checkCancellation()
                     guard task.isExecutable else {
                         throw AgentError.invalidPrompt("This plan needs clarification before it can run.")
                     }
@@ -76,6 +77,7 @@ public final class AgentRunner {
                     }
 
                     try context.ensureManagedDirectories()
+                    try Task.checkCancellation()
                     emit(TaskEvent(
                         kind: .started,
                         stage: "start",
@@ -85,12 +87,20 @@ public final class AgentRunner {
 
                     let artifacts = try await recipe.run(task: task, context: context, emit: emit)
 
+                    try Task.checkCancellation()
                     emit(TaskEvent(
                         kind: .completed,
                         stage: "complete",
                         message: "Completed \(task.recipeName)",
                         progress: 1.0,
                         artifactPaths: artifacts
+                    ))
+                } catch is CancellationError {
+                    emit(TaskEvent(
+                        kind: .cancelled,
+                        stage: "cancelled",
+                        message: "Cancelled by user.",
+                        progress: 1.0
                     ))
                 } catch {
                     let message = (error as? LocalizedError)?.errorDescription ?? error.localizedDescription
@@ -109,6 +119,9 @@ public final class AgentRunner {
                 }
 
                 continuation.finish()
+            }
+            continuation.onTermination = { _ in
+                worker.cancel()
             }
         }
     }
