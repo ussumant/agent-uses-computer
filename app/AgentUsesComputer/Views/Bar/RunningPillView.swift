@@ -4,7 +4,7 @@
 //
 //  Peripheral running indicator: small stadium pill with an animated progress
 //  ring tracing the perimeter clockwise from 12 o'clock. Click to expand a
-//  Truth Strip below.
+//  Truth Strip above.
 //
 
 import SwiftUI
@@ -37,6 +37,11 @@ struct RunningPillView: View {
 
     var body: some View {
         VStack(alignment: .center, spacing: expanded ? 10 : 0) {
+            if expanded {
+                expandedPanel
+                    .transition(.opacity.combined(with: .move(edge: .bottom)))
+            }
+
             ZStack {
                 // Background pill
                 RoundedRectangle(cornerRadius: pillHeight / 2)
@@ -126,10 +131,6 @@ struct RunningPillView: View {
                 }
             }
 
-            if expanded {
-                expandedPanel
-                    .transition(.opacity.combined(with: .move(edge: .top)))
-            }
         }
         .onAppear { startPulse() }
         .animation(DesignTokens.AnimationToken.easeOut, value: stage)
