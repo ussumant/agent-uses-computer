@@ -95,6 +95,27 @@ final class BarStateMachine: ObservableObject {
         hide()
     }
 
+    func edit(prompt originalPrompt: String) {
+        cancelAutoDismiss()
+        prompt = originalPrompt
+        model.usePrompt(originalPrompt)
+        state = .idle
+    }
+
+    func useSuggestion(from reason: String, fallback originalPrompt: String) {
+        let suggestedPrompt = suggestedPrompt(from: reason) ?? originalPrompt
+        edit(prompt: suggestedPrompt)
+    }
+
+    func suggestedPrompt(from reason: String) -> String? {
+        guard let range = reason.range(of: "Try:", options: [.caseInsensitive]) else {
+            return nil
+        }
+        let suggestion = reason[range.upperBound...]
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+        return suggestion.isEmpty ? nil : suggestion
+    }
+
     // MARK: - Combine bindings
 
     private func bind() {

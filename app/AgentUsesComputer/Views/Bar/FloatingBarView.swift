@@ -72,7 +72,11 @@ struct FloatingBarView: View {
                 RefusedBarView(
                     prompt: prompt,
                     reason: reason,
-                    savedTo: nil // future: refused-tasks log location
+                    suggestedPrompt: bar.suggestedPrompt(from: reason),
+                    savedTo: nil, // future: refused-tasks log location
+                    onEdit: { bar.edit(prompt: prompt) },
+                    onUseSuggestion: { bar.useSuggestion(from: reason, fallback: prompt) },
+                    onDismiss: { bar.hide() }
                 )
             }
         }

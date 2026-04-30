@@ -11,7 +11,11 @@ import SwiftUI
 struct RefusedBarView: View {
     let prompt: String
     let reason: String
+    let suggestedPrompt: String?
     var savedTo: URL?
+    var onEdit: () -> Void
+    var onUseSuggestion: () -> Void
+    var onDismiss: () -> Void
 
     @State private var shakeOffset: CGFloat = 0
 
@@ -56,6 +60,33 @@ struct RefusedBarView: View {
                             .truncationMode(.middle)
                     }
                 }
+
+                HStack(spacing: 10) {
+                    Button {
+                        onEdit()
+                    } label: {
+                        Label("Edit", systemImage: "pencil")
+                    }
+                    .buttonStyle(RefusedActionButtonStyle())
+
+                    if suggestedPrompt != nil {
+                        Button {
+                            onUseSuggestion()
+                        } label: {
+                            Label("Use suggestion", systemImage: "arrow.clockwise")
+                        }
+                        .buttonStyle(RefusedActionButtonStyle(isPrimary: true))
+                    }
+
+                    Spacer(minLength: 0)
+
+                    Button {
+                        onDismiss()
+                    } label: {
+                        Text("esc")
+                    }
+                    .buttonStyle(RefusedKeyButtonStyle())
+                }
             }
             .padding(.horizontal, DesignTokens.Spacing.lg)
             .padding(.vertical, 14)
@@ -92,5 +123,45 @@ struct RefusedBarView: View {
 
     private var quotedPrompt: String {
         "\"\(prompt)\""
+    }
+}
+
+private struct RefusedActionButtonStyle: ButtonStyle {
+    var isPrimary = false
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .font(DesignTokens.Typography.body(11.5, weight: .semibold))
+            .foregroundStyle(isPrimary ? DesignTokens.Colors.backgroundVoid : DesignTokens.Colors.warning)
+            .padding(.horizontal, 11)
+            .padding(.vertical, 6)
+            .background(
+                Capsule()
+                    .fill(isPrimary ? DesignTokens.Colors.warning : DesignTokens.Colors.warning.opacity(0.12))
+            )
+            .overlay(
+                Capsule()
+                    .stroke(DesignTokens.Colors.warning.opacity(0.34), lineWidth: 0.5)
+            )
+            .opacity(configuration.isPressed ? 0.72 : 1)
+    }
+}
+
+private struct RefusedKeyButtonStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .font(DesignTokens.Typography.mono(10))
+            .foregroundStyle(DesignTokens.Colors.n700)
+            .padding(.horizontal, 6)
+            .padding(.vertical, 3)
+            .background(
+                RoundedRectangle(cornerRadius: 4)
+                    .fill(Color.white.opacity(0.08))
+            )
+            .overlay(
+                RoundedRectangle(cornerRadius: 4)
+                    .stroke(DesignTokens.Colors.borderMedium, lineWidth: 0.5)
+            )
+            .opacity(configuration.isPressed ? 0.72 : 1)
     }
 }
