@@ -16,6 +16,10 @@ public struct TaskRunSummary: Identifiable, Codable, Equatable {
     public let verificationStatus: TaskRunVerificationStatus
     public let verifierMessage: String
     public let errorMessage: String?
+    public let intentSummary: String?
+    public let intentConfidence: Double?
+    public let intentConfidenceBand: IntentConfidenceBand?
+    public let planTitle: String?
     public let startedAt: Date
     public let finishedAt: Date
 
@@ -37,6 +41,10 @@ public struct TaskRunSummary: Identifiable, Codable, Equatable {
         verificationStatus: TaskRunVerificationStatus,
         verifierMessage: String,
         errorMessage: String?,
+        intentSummary: String? = nil,
+        intentConfidence: Double? = nil,
+        intentConfidenceBand: IntentConfidenceBand? = nil,
+        planTitle: String? = nil,
         startedAt: Date,
         finishedAt: Date
     ) {
@@ -49,6 +57,10 @@ public struct TaskRunSummary: Identifiable, Codable, Equatable {
         self.verificationStatus = verificationStatus
         self.verifierMessage = verifierMessage
         self.errorMessage = errorMessage
+        self.intentSummary = intentSummary
+        self.intentConfidence = intentConfidence
+        self.intentConfidenceBand = intentConfidenceBand
+        self.planTitle = planTitle
         self.startedAt = startedAt
         self.finishedAt = finishedAt
     }
@@ -88,6 +100,10 @@ public struct TaskRunSummary: Identifiable, Codable, Equatable {
                 ?? verificationFailed?.message
                 ?? "Verifier did not run.",
             errorMessage: verificationFailed?.message,
+            intentSummary: task.intentAnalysis?.normalizedIntent,
+            intentConfidence: task.intentAnalysis?.confidence,
+            intentConfidenceBand: task.intentAnalysis?.confidenceBand,
+            planTitle: task.executionPlan?.title,
             startedAt: startedAt,
             finishedAt: finishedAt
         )

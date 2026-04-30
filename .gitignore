@@ -21,6 +21,8 @@ xcuserdata/
 # Workspace runtime data
 ~/MintAgent/
 workspace/
+app/prototype/
+.superdesign/
 
 # Editor
 .vscode/

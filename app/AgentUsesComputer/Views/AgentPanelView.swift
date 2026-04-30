@@ -2,7 +2,13 @@ import SwiftUI
 
 struct AgentPanelView: View {
     @ObservedObject var model: AgentPanelModel
+    let openDetachedWindow: (() -> Void)?
     @FocusState private var promptFocused: Bool
+
+    init(model: AgentPanelModel, openDetachedWindow: (() -> Void)? = nil) {
+        self.model = model
+        self.openDetachedWindow = openDetachedWindow
+    }
 
     var body: some View {
         ScrollView {
@@ -19,7 +25,21 @@ struct AgentPanelView: View {
                     StatusBanner(message: errorMessage)
                 }
 
-                if let doctorReport = model.doctorReport {
+                if !model.hasDismissedSetup {
+                    SetupPermissionsView(
+                        report: model.doctorReport,
+                        isRunningDoctor: model.isRunningDoctor,
+                        isDemoMode: model.isDemoMode,
+                        runDoctor: model.runDoctor,
+                        createDemoData: model.createDemoData,
+                        openOutputs: model.openOutputsFolder,
+                        openAccessibilitySettings: model.openAccessibilitySettings,
+                        openScreenRecordingSettings: model.openScreenRecordingSettings,
+                        openAutomationSettings: model.openAutomationSettings,
+                        openFilesAndFoldersSettings: model.openFilesAndFoldersSettings,
+                        dismiss: model.dismissSetup
+                    )
+                } else if let doctorReport = model.doctorReport {
                     DoctorReportView(report: doctorReport)
                 }
 
@@ -28,11 +48,25 @@ struct AgentPanelView: View {
                 }
 
                 if let preparedTask = model.preparedTask {
-                    DryRunCard(task: preparedTask, runAction: model.runPreparedTask, canRun: model.canRun)
+                    IntentPlanCard(
+                        task: preparedTask,
+                        runAction: runPreparedTask,
+                        clarifyAction: model.applyClarification,
+                        canRun: model.canRun
+                    )
                 }
 
                 if let preparedTask = model.preparedTask, !model.events.isEmpty {
                     EventTimelineView(task: preparedTask, events: model.events)
+                }
+
+                if let extractionPreview = model.extractionPreview {
+                    ExtractionPreviewCard(
+                        preview: extractionPreview,
+                        saveAction: model.saveExtractionPreview,
+                        reveal: model.reveal,
+                        canSave: !model.isRunning
+                    )
                 }
 
                 if let runSummary = model.runSummary {
@@ -52,6 +86,7 @@ struct AgentPanelView: View {
         .frame(width: 460, height: 680)
         .onAppear {
             promptFocused = true
+            model.runFirstLaunchDoctorIfNeeded()
         }
     }
 
@@ -82,7 +117,20 @@ struct AgentPanelView: View {
             }
             .buttonStyle(.borderless)
             .help("Reset")
+
+            if let openDetachedWindow {
+                Button(action: openDetachedWindow) {
+                    Image(systemName: "macwindow")
+                }
+                .buttonStyle(.borderless)
+                .help("Open persistent window")
+            }
         }
+    }
+
+    private func runPreparedTask() {
+        openDetachedWindow?()
+        model.runPreparedTask()
     }
 
     private var promptField: some View {
@@ -128,21 +176,210 @@ struct AgentPanelView: View {
     }
 }
 
-private struct DryRunCard: View {
+private struct SetupPermissionsView: View {
+    let report: DoctorReport?
+    let isRunningDoctor: Bool
+    let isDemoMode: Bool
+    let runDoctor: () -> Void
+    let createDemoData: () -> Void
+    let openOutputs: () -> Void
+    let openAccessibilitySettings: () -> Void
+    let openScreenRecordingSettings: () -> Void
+    let openAutomationSettings: () -> Void
+    let openFilesAndFoldersSettings: () -> Void
+    let dismiss: () -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            HStack(alignment: .top, spacing: 10) {
+                Image(systemName: "checklist.checked")
+                    .font(.title3.weight(.semibold))
+                    .foregroundStyle(.blue)
+                VStack(alignment: .leading, spacing: 3) {
+                    Text("Setup + Permissions")
+                        .font(.subheadline.weight(.semibold))
+                    Text("Run the preflight once, create demo data, and grant optional macOS permissions only for the capabilities you want to demo.")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+                Spacer()
+            }
+
+            if let report {
+                SetupChecklist(report: report)
+            } else {
+                HStack(spacing: 8) {
+                    ProgressView()
+                        .controlSize(.small)
+                    Text(isRunningDoctor ? "Running preflight..." : "Preflight has not run yet.")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+            }
+
+            VStack(alignment: .leading, spacing: 6) {
+                Text("Permission shortcuts")
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(.secondary)
+                LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], alignment: .leading, spacing: 6) {
+                    Button("Files") { openFilesAndFoldersSettings() }
+                    Button("Automation") { openAutomationSettings() }
+                    Button("Accessibility") { openAccessibilitySettings() }
+                    Button("Screen Recording") { openScreenRecordingSettings() }
+                }
+                .font(.caption)
+                .buttonStyle(.borderless)
+            }
+
+            HStack(spacing: 10) {
+                Button(action: runDoctor) {
+                    Label("Rerun", systemImage: "stethoscope")
+                }
+                .disabled(isRunningDoctor)
+
+                Button(action: createDemoData) {
+                    Label("Demo Data", systemImage: "sparkles")
+                }
+
+                Button(action: openOutputs) {
+                    Label("Outputs", systemImage: "folder")
+                }
+
+                Spacer()
+
+                Button(action: dismiss) {
+                    Label("Continue", systemImage: "checkmark")
+                }
+                .buttonStyle(.borderedProminent)
+            }
+            .font(.caption)
+
+            Text(isDemoMode ? "Demo mode is on: DOCX conversion uses the documented mock converter." : "For the smoothest assignment demo, launch with `./script/build_and_run.sh --demo-verify` if LibreOffice is not installed.")
+                .font(.caption2)
+                .foregroundStyle(.secondary)
+                .textSelection(.enabled)
+        }
+        .padding(12)
+        .background(.blue.opacity(0.07), in: RoundedRectangle(cornerRadius: 8))
+        .overlay {
+            RoundedRectangle(cornerRadius: 8)
+                .stroke(.blue.opacity(0.20))
+        }
+    }
+}
+
+private struct SetupChecklist: View {
+    let report: DoctorReport
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack {
+                Label(report.summary, systemImage: report.hasFailures ? "exclamationmark.triangle.fill" : "checkmark.circle.fill")
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(report.hasFailures ? .orange : .green)
+                Spacer()
+            }
+
+            ForEach(report.checks) { check in
+                HStack(alignment: .top, spacing: 8) {
+                    Image(systemName: symbol(for: check.status))
+                        .foregroundStyle(color(for: check.status))
+                        .frame(width: 16)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(check.name)
+                            .font(.caption.weight(.semibold))
+                        Text(check.message)
+                            .font(.caption2)
+                            .foregroundStyle(.secondary)
+                            .lineLimit(3)
+                            .textSelection(.enabled)
+                    }
+                }
+            }
+        }
+    }
+
+    private func symbol(for status: DoctorCheckStatus) -> String {
+        switch status {
+        case .passed:
+            "checkmark.circle.fill"
+        case .warning:
+            "exclamationmark.triangle.fill"
+        case .failed:
+            "xmark.octagon.fill"
+        }
+    }
+
+    private func color(for status: DoctorCheckStatus) -> Color {
+        switch status {
+        case .passed:
+            .green
+        case .warning:
+            .orange
+        case .failed:
+            .red
+        }
+    }
+}
+
+private struct IntentPlanCard: View {
     let task: PreparedTask
     let runAction: () -> Void
+    let clarifyAction: (String) -> Void
     let canRun: Bool
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack {
-                Label(task.recipeName, systemImage: "doc.text.magnifyingglass")
+                Label("Intent + Plan", systemImage: "doc.text.magnifyingglass")
                     .font(.subheadline.weight(.semibold))
                 Spacer()
+                if let intent = task.intentAnalysis {
+                    ConfidenceBadge(intent: intent)
+                }
                 Button(action: runAction) {
                     Label("Run", systemImage: "play.fill")
                 }
                 .disabled(!canRun)
+            }
+
+            if let intent = task.intentAnalysis {
+                SummaryLine(title: "Understood", value: intent.normalizedIntent)
+
+                if !intent.missingSlots.isEmpty {
+                    SummarySection(title: "Needs", items: intent.missingSlots)
+                    ClarificationChips(missingSlots: intent.missingSlots, apply: clarifyAction)
+                }
+
+                if !intent.reasons.isEmpty {
+                    SummarySection(title: "Why", items: intent.reasons)
+                }
+            }
+
+            if let plan = task.executionPlan {
+                SummaryLine(title: "Plan", value: plan.summary)
+                if !plan.steps.isEmpty {
+                    VStack(alignment: .leading, spacing: 6) {
+                        Text("Steps")
+                            .font(.caption.weight(.semibold))
+                            .foregroundStyle(.secondary)
+                        ForEach(Array(plan.steps.enumerated()), id: \.element.id) { index, step in
+                            HStack(alignment: .top, spacing: 8) {
+                                Text("\(index + 1)")
+                                    .font(.caption2.weight(.semibold))
+                                    .foregroundStyle(.secondary)
+                                    .frame(width: 18)
+                                VStack(alignment: .leading, spacing: 2) {
+                                    Text(step.title)
+                                        .font(.caption.weight(.semibold))
+                                    Text(step.actionID)
+                                        .font(.caption2)
+                                        .foregroundStyle(.secondary)
+                                }
+                            }
+                        }
+                    }
+                }
             }
 
             SummarySection(title: "Inputs", items: task.inputSummary)
@@ -170,6 +407,65 @@ private struct DryRunCard: View {
         }
         .padding(12)
         .background(.thinMaterial, in: RoundedRectangle(cornerRadius: 8))
+    }
+}
+
+private struct ConfidenceBadge: View {
+    let intent: IntentAnalysis
+
+    var body: some View {
+        Text("\(intent.confidenceBand.rawValue.capitalized) \(Int(intent.confidence * 100))%")
+            .font(.caption2.weight(.semibold))
+            .foregroundStyle(color)
+            .padding(.horizontal, 7)
+            .padding(.vertical, 3)
+            .background(color.opacity(0.12), in: Capsule())
+            .help("Planner confidence")
+    }
+
+    private var color: Color {
+        switch intent.confidenceBand {
+        case .high:
+            .green
+        case .medium:
+            .orange
+        case .low:
+            .red
+        }
+    }
+}
+
+private struct ClarificationChips: View {
+    let missingSlots: [String]
+    let apply: (String) -> Void
+
+    var body: some View {
+        if !buttons.isEmpty {
+            HStack(spacing: 8) {
+                ForEach(buttons, id: \.label) { button in
+                    Button(button.label) {
+                        apply(button.appendText)
+                    }
+                }
+            }
+            .font(.caption)
+            .buttonStyle(.borderless)
+        }
+    }
+
+    private var buttons: [(label: String, appendText: String)] {
+        let normalized = Set(missingSlots.map { $0.lowercased() })
+        if normalized.contains("folderpath") {
+            return [
+                ("Use Downloads", "in ~/Downloads"),
+                ("Use Desktop", "in ~/Desktop"),
+                ("Use Documents", "in ~/Documents")
+            ]
+        }
+        if normalized.contains("app") {
+            return [("Use Spotify", "on Spotify")]
+        }
+        return []
     }
 }
 
@@ -358,6 +654,96 @@ private struct ArtifactListView: View {
     }
 }
 
+private struct ExtractionPreviewCard: View {
+    let preview: ExtractionPreview
+    let saveAction: () -> Void
+    let reveal: (URL) -> Void
+    let canSave: Bool
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            HStack {
+                Label("CSV Preview", systemImage: "tablecells")
+                    .font(.subheadline.weight(.semibold))
+                Spacer()
+                Text("\(preview.rows.count)/\(preview.requestedCount) rows")
+                    .font(.caption2.weight(.semibold))
+                    .foregroundStyle(preview.rows.count < preview.requestedCount ? .orange : .green)
+                    .padding(.horizontal, 7)
+                    .padding(.vertical, 3)
+                    .background((preview.rows.count < preview.requestedCount ? Color.orange : Color.green).opacity(0.12), in: Capsule())
+                Button(action: saveAction) {
+                    Label("Save CSV", systemImage: "square.and.arrow.down")
+                }
+                .disabled(!canSave || preview.rows.isEmpty)
+            }
+
+            if !preview.warnings.isEmpty {
+                SummarySection(title: "Warnings", items: preview.warnings)
+            }
+
+            VStack(alignment: .leading, spacing: 6) {
+                ForEach(preview.rows) { row in
+                    VStack(alignment: .leading, spacing: 4) {
+                        HStack(alignment: .firstTextBaseline) {
+                            Text("\(row.index)")
+                                .font(.caption2.weight(.semibold))
+                                .foregroundStyle(.secondary)
+                                .frame(width: 18, alignment: .leading)
+                            Text(row.title)
+                                .font(.caption.weight(.semibold))
+                                .lineLimit(1)
+                            Spacer()
+                            Text("\(Int(row.confidence * 100))%")
+                                .font(.caption2)
+                                .foregroundStyle(row.confidence < 0.55 ? .orange : .secondary)
+                        }
+                        HStack(spacing: 6) {
+                            Text(row.artists.isEmpty ? "Unknown artist" : row.artists)
+                                .font(.caption2)
+                                .foregroundStyle(.secondary)
+                                .lineLimit(1)
+                            if !row.albumOrSource.isEmpty {
+                                Text("•")
+                                    .font(.caption2)
+                                    .foregroundStyle(.secondary)
+                                Text(row.albumOrSource)
+                                    .font(.caption2)
+                                    .foregroundStyle(.secondary)
+                                    .lineLimit(1)
+                            }
+                        }
+                        Text(row.rawOCR)
+                            .font(.caption2)
+                            .foregroundStyle(.tertiary)
+                            .lineLimit(1)
+                            .textSelection(.enabled)
+                    }
+                    .padding(8)
+                    .background(.black.opacity(0.04), in: RoundedRectangle(cornerRadius: 6))
+                }
+            }
+
+            SummaryLine(title: "Proposed CSV", value: preview.proposedOutputPath.path)
+            HStack {
+                SummaryLine(title: "Screenshot proof", value: preview.sourceScreenshotPath.path)
+                Spacer()
+                Button(action: { reveal(preview.sourceScreenshotPath) }) {
+                    Image(systemName: "magnifyingglass")
+                }
+                .buttonStyle(.borderless)
+                .help("Reveal screenshot")
+            }
+        }
+        .padding(12)
+        .background(.blue.opacity(0.07), in: RoundedRectangle(cornerRadius: 8))
+        .overlay {
+            RoundedRectangle(cornerRadius: 8)
+                .stroke(.blue.opacity(0.18))
+        }
+    }
+}
+
 private struct TruthCardView: View {
     let summary: TaskRunSummary
     let reveal: (URL) -> Void
@@ -393,6 +779,14 @@ private struct TruthCardView: View {
             }
 
             SummaryLine(title: "Recipe", value: summary.recipeName)
+            if let planTitle = summary.planTitle {
+                SummaryLine(title: "Plan", value: planTitle)
+            }
+            if let intentSummary = summary.intentSummary {
+                let confidence = summary.intentConfidence.map { " (\(Int($0 * 100))%)" } ?? ""
+                let band = summary.intentConfidenceBand?.rawValue.capitalized ?? "Unknown"
+                SummaryLine(title: "Intent", value: "\(intentSummary) - \(band)\(confidence)")
+            }
             SummaryLine(title: "Prompt", value: summary.prompt)
             SummarySection(title: "Inputs", items: summary.inputs)
 

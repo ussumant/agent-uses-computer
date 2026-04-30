@@ -117,9 +117,7 @@ public struct GenericMacActionRecipe: Recipe {
             )
         }
 
-        throw AgentError.unsupportedPromptWithSuggestion(
-            "I can do generic Mac actions when they are safe open/search tasks. Try: `open my Downloads folder`, `open https://example.com`, `search the web for Swift menu bar apps`, or `open Notes`."
-        )
+        return nil
     }
 
     public func run(

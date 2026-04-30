@@ -15,6 +15,10 @@ targets:
         CFBundleDisplayName: Agent Uses Computer
         LSApplicationCategoryType: public.app-category.productivity
         LSUIElement: true
+        NSAppleEventsUsageDescription: Agent Uses Computer sends Apple Events only for registered app capabilities, such as asking Spotify to play or verify a requested track.
+        NSDesktopFolderUsageDescription: Agent Uses Computer reads Desktop folders only when you include them in a confirmed file workflow.
+        NSDocumentsFolderUsageDescription: Agent Uses Computer reads Documents folders only when you include them in a confirmed file workflow.
+        NSDownloadsFolderUsageDescription: Agent Uses Computer reads Downloads folders only when you include them in a confirmed file workflow.
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.sumant.AgentUsesComputer

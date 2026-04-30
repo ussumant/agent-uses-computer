@@ -2,7 +2,7 @@
 
 ## One-Line Story
 
-Agent Uses Computer is a tiny macOS menu-bar app that turns natural-language requests into deterministic native actions: prepare a dry run, ask for confirmation, execute, verify, and summarize the proof.
+Agent Uses Computer is a tiny macOS menu-bar app that turns natural-language requests into confidence-gated native actions: understand intent, prepare a dry run, ask for confirmation, execute, verify, and summarize the proof.
 
 ## Recommended Demo Path
 
@@ -16,16 +16,17 @@ Then click the menu-bar sparkle icon.
 
 Run this sequence:
 
-1. Click **Doctor**.
-2. Click **Demo**.
+1. Show the first-run **Setup + Permissions** card.
+2. Point out Doctor runs automatically, then click **Demo Data**.
 3. Run the generated **Largest files** prompt.
 4. Run the generated **DOCX mock** prompt.
 5. Run the generated **Hacker News** prompt.
 6. Run one generic no-write prompt, such as `open outputs folder`.
+7. Optional bonus: run `play Shoot to Thrill on Spotify` or `export first 10 Spotify liked songs to csv` if local permissions are already granted.
 
 Each artifact-producing run should show:
 
-- dry-run plan before execution
+- Intent + Plan dry run before execution
 - explicit **Run** confirmation
 - Truth Strip stage checklist
 - Event Log
@@ -42,6 +43,22 @@ V1 implements all three assignment tasks:
 V1 also includes one constrained no-write lane:
 
 - `GenericMacAction`: open folders, paths, URLs, web searches, or known apps. It does not write files.
+
+M3 adds a constrained dynamic file-workflow lane:
+
+- `DynamicFileWorkflow`: compose registered actions such as list/filter/sort/select/zip or file-extension summaries. It can use OpenAI structured planning when `OPENAI_API_KEY` is present, but every step is still locally validated against the action registry and path policy.
+
+M4 adds the first media capability:
+
+- `MediaPlayback`: open Spotify, play an exact track URI or use fixed local Spotify search, and verify Spotify reports the expected track is playing.
+
+M5 adds the first visual extraction capability:
+
+- `VisualExtraction`: open Spotify Liked Songs, capture only the Spotify window, OCR visible rows, preview them, and write a verified CSV only after **Save CSV**.
+
+M6 adds submission onboarding:
+
+- `Setup + Permissions`: first-launch preflight, macOS permission shortcuts, demo-data creation, and optional setup dismissal for returning users.
 
 ## Good Prompts
 
@@ -84,17 +101,43 @@ search the web for Swift menu bar app
 open Notes
 ```
 
+Dynamic file workflows:
+
+```text
+find PDFs over 10MB in ~/Downloads and zip them
+summarize files in ~/Desktop by extension
+```
+
+Spotify playback:
+
+```text
+play Shoot to Thrill on Spotify
+play spotify:track:<track-id> on Spotify
+```
+
+Visual extraction:
+
+```text
+go to my liked songs and create a csv of my first 10 liked songs on Spotify
+export first 10 Spotify liked songs to csv
+```
+
 ## Safety Model
 
-V1 is deterministic and allowlisted.
+The safety model is allowlisted and confidence-gated.
 
 - Pressing Return only prepares a dry run.
 - The user must click **Run** before execution.
+- Medium-confidence plans keep **Run** disabled until clarified.
 - Artifact recipes write only under `~/AgentUsesComputer/Outputs/`.
+- Dynamic file plans may only use registered file-workflow actions.
+- Spotify playback may only use registered `media.spotify.*` actions and fixed AppleScript/System Events templates.
+- Spotify visual extraction may only use registered screenshot/OCR/CSV actions and has a preview-before-save step.
 - Input folders must exist and be readable.
 - System roots are rejected.
 - Shell commands, delete/move prompts, messaging prompts, and open-ended GUI control are refused before execution.
 - Verifier-backed recipes do not report success until outputs are checked on disk.
+- First launch surfaces setup and permission state instead of hiding failures inside a run.
 
 ## Architecture
 
@@ -102,13 +145,14 @@ V1 is deterministic and allowlisted.
 SwiftUI MenuBarExtra
   -> AgentPanelModel
   -> AgentRunner
-  -> Recipe registry
+  -> Recipe registry or PlanningPipeline
+  -> IntentAnalysis + ExecutionPlan
   -> PreparedTask dry run
   -> user confirms Run
   -> native macOS action
-  -> verifier
+  -> verifier or preview
   -> TaskEvent stream
-  -> Truth Strip + Truth Card + Run History
+  -> Truth Strip + Preview/Truth Card + Run History
 ```
 
 Primary source files:
@@ -116,6 +160,8 @@ Primary source files:
 - `app/AgentUsesComputer/Views/AgentPanelView.swift`
 - `app/AgentUsesComputer/Models/AgentPanelModel.swift`
 - `cli/Sources/AgentCore/AgentRunner.swift`
+- `cli/Sources/AgentCore/Planning/`
+- `cli/Sources/AgentCore/Services/SpotifyServices.swift`
 - `cli/Sources/AgentCore/Recipes/`
 - `cli/Sources/AgentCore/PathPolicy.swift`
 
@@ -134,9 +180,24 @@ xcodebuild -project app/AgentUsesComputer.xcodeproj -scheme AgentUsesComputer -d
 ./script/build_and_run.sh --demo-verify
 ```
 
+```bash
+./script/verify_submission.sh
+```
+
 ## Known Limits
 
-- Prompt routing is deterministic, not open-ended LLM planning.
+- OpenAI planning is optional and constrained to structured file-workflow plans.
 - DOCX conversion requires LibreOffice for real conversion.
 - Mock DOCX mode is clearly labeled as demo-only.
 - The generic lane opens safe targets only; it does not perform arbitrary app automation.
+- Spotify track-name search can run without developer credentials by using the local Spotify app search flow; exact URI resolution remains optional.
+- Spotify Liked Songs CSV uses visible OCR, so it extracts what is currently visible and may require the user to scroll and rerun for more rows.
+- Reddit/web extraction and Safari multi-step browser control remain out of scope.
+
+## Loom Checklist
+
+- Show setup/preflight and explain permissions are user-approved post-install.
+- Show dry run before execution and **Run** confirmation.
+- Run the three assignment tasks and reveal artifacts.
+- Explain managed outputs, path policy, allowlisted actions, and verifier-backed completion.
+- End by mentioning bonus capability packs: dynamic file workflows, Spotify playback, and visual extraction.

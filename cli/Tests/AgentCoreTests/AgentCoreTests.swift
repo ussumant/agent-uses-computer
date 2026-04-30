@@ -1,4 +1,5 @@
 import Foundation
+import CoreGraphics
 import XCTest
 @testable import AgentCore
 
@@ -333,6 +334,8 @@ final class AgentCoreTests: XCTestCase {
             docConverter: UnavailableDocConverter(),
             hackerNewsClient: FixtureHackerNewsClient(),
             urlPresenter: NoopURLPresenter(),
+            spotifyCatalogResolver: FakeSpotifyCatalogResolver(),
+            spotifyAppClient: RecordingSpotifyAppClient(),
             dateProvider: { Date(timeIntervalSince1970: 1_775_000_000) }
         )
 
@@ -341,6 +344,18 @@ final class AgentCoreTests: XCTestCase {
 
         XCTAssertEqual(docCheck.status, .warning)
         XCTAssertTrue(docCheck.message.contains("LibreOffice is missing"))
+    }
+
+    func testDoctorIncludesOnboardingPermissionChecks() async throws {
+        let root = try makeTempRoot()
+        let report = await Doctor(context: makeContext(root: root), networkCheck: { true }).run()
+        let ids = Set(report.checks.map(\.id))
+
+        XCTAssertTrue(ids.contains("output-folder"))
+        XCTAssertTrue(ids.contains("apple-events"))
+        XCTAssertTrue(ids.contains("spotify-ui-automation"))
+        XCTAssertTrue(ids.contains("screen-recording"))
+        XCTAssertTrue(ids.contains("vision-ocr"))
     }
 
     func testDemoDataBuilderWritesOnlyUnderManagedOutputs() throws {
@@ -357,13 +372,581 @@ final class AgentCoreTests: XCTestCase {
         XCTAssertTrue(dataSet.largestFilesPrompt.contains(dataSet.largestFilesFolder.path))
     }
 
-    private func makeContext(root: URL) -> AgentContext {
+    func testKnownV1PromptProducesHighConfidenceIntentAndPlan() async throws {
+        let root = try makeTempRoot()
+        let input = root.appendingPathComponent("Files", isDirectory: true)
+        try FileManager.default.createDirectory(at: input, withIntermediateDirectories: true)
+        try writeBytes(count: 10, to: input.appendingPathComponent("a.txt"))
+        try writeBytes(count: 20, to: input.appendingPathComponent("b.txt"))
+        try writeBytes(count: 30, to: input.appendingPathComponent("c.txt"))
+
+        let runner = AgentRunner(context: makeContext(root: root), llmPlanClient: nil)
+        let task = try await runner.prepare(prompt: "find the 3 largest files in \(input.path) and zip them")
+
+        XCTAssertEqual(task.intentAnalysis?.confidenceBand, .high)
+        XCTAssertEqual(task.intentAnalysis?.recommendedAction, .run)
+        XCTAssertTrue(task.isExecutable)
+        XCTAssertEqual(task.executionPlan?.title, "LargestFilesZip")
+    }
+
+    func testVagueFilePromptProducesMediumConfidenceClarificationAndDisablesRun() async throws {
+        let root = try makeTempRoot()
+        let runner = AgentRunner(context: makeContext(root: root), llmPlanClient: nil)
+
+        let task = try await runner.prepare(prompt: "zip my PDFs")
+
+        XCTAssertEqual(task.recipeName, PlanningPipeline.clarificationRecipeName)
+        XCTAssertEqual(task.intentAnalysis?.confidenceBand, .medium)
+        XCTAssertEqual(task.intentAnalysis?.recommendedAction, .clarify)
+        XCTAssertTrue(task.intentAnalysis?.missingSlots.contains("folderPath") == true)
+        XCTAssertFalse(task.isExecutable)
+    }
+
+    func testClarifiedFilePromptReplansAsHighConfidenceDynamicWorkflow() async throws {
+        let root = try makeTempRoot()
+        let input = root.appendingPathComponent("Downloads", isDirectory: true)
+        try FileManager.default.createDirectory(at: input, withIntermediateDirectories: true)
+        try writeBytes(count: 12 * 1_024 * 1_024, to: input.appendingPathComponent("large.pdf"))
+
+        let runner = AgentRunner(context: makeContext(root: root), llmPlanClient: nil)
+        _ = try await runner.prepare(prompt: "zip my PDFs")
+        let task = try await runner.prepare(prompt: "zip my PDFs over 10MB in \(input.path)")
+
+        XCTAssertEqual(task.recipeName, PlanningPipeline.dynamicRecipeName)
+        XCTAssertEqual(task.intentAnalysis?.confidenceBand, .high)
+        XCTAssertTrue(task.isExecutable)
+    }
+
+    func testDynamicFileWorkflowZipsPDFsOverSizeThreshold() async throws {
+        let root = try makeTempRoot()
+        let input = root.appendingPathComponent("Downloads", isDirectory: true)
+        try FileManager.default.createDirectory(at: input, withIntermediateDirectories: true)
+        try writeBytes(count: 12 * 1_024 * 1_024, to: input.appendingPathComponent("large-a.pdf"))
+        try writeBytes(count: 11 * 1_024 * 1_024, to: input.appendingPathComponent("large-b.pdf"))
+        try writeBytes(count: 2 * 1_024, to: input.appendingPathComponent("small.pdf"))
+        try writeBytes(count: 20 * 1_024 * 1_024, to: input.appendingPathComponent("large.txt"))
+
+        let runner = AgentRunner(context: makeContext(root: root), llmPlanClient: nil)
+        let task = try await runner.prepare(prompt: "find PDFs over 10MB in \(input.path) and zip them")
+        let events = await collect(runner.run(task: task))
+
+        XCTAssertEqual(task.recipeName, PlanningPipeline.dynamicRecipeName)
+        XCTAssertEqual(task.executionPlan?.steps.map(\.actionID), ["listFiles", "filterFiles", "sortFiles", "selectFiles", "zipFiles"])
+        XCTAssertTrue(events.contains { $0.kind == .verificationPassed })
+
+        let archive = try XCTUnwrap(events.last(where: { $0.kind == .verificationPassed })?.artifactPaths.first)
+        let result = try Process.runAndCapture("/usr/bin/unzip", arguments: ["-Z1", archive.path])
+        let entries = Set(result.standardOutput.split(separator: "\n").map(String.init))
+        XCTAssertEqual(entries, ["large-a.pdf", "large-b.pdf"])
+    }
+
+    func testDynamicFileWorkflowWritesMarkdownSummaryByExtension() async throws {
+        let root = try makeTempRoot()
+        let input = root.appendingPathComponent("Desktop", isDirectory: true)
+        try FileManager.default.createDirectory(at: input, withIntermediateDirectories: true)
+        try writeBytes(count: 10, to: input.appendingPathComponent("a.txt"))
+        try writeBytes(count: 20, to: input.appendingPathComponent("b.pdf"))
+        try writeBytes(count: 30, to: input.appendingPathComponent("c.pdf"))
+
+        let runner = AgentRunner(context: makeContext(root: root), llmPlanClient: nil)
+        let task = try await runner.prepare(prompt: "summarize files in \(input.path) by extension")
+        let events = await collect(runner.run(task: task))
+
+        XCTAssertEqual(task.recipeName, PlanningPipeline.dynamicRecipeName)
+        XCTAssertEqual(task.executionPlan?.steps.map(\.actionID), ["listFiles", "writeMarkdownSummary"])
+        XCTAssertTrue(events.contains { $0.kind == .verificationPassed })
+
+        let markdown = try String(contentsOf: XCTUnwrap(task.outputPaths.first), encoding: .utf8)
+        XCTAssertTrue(markdown.contains("# File summary by extension"))
+        XCTAssertTrue(markdown.contains("## .pdf (2)"))
+        XCTAssertTrue(markdown.contains("## .txt (1)"))
+    }
+
+    func testPlannerRejectsUnknownActionID() throws {
+        let root = try makeTempRoot()
+        let pipeline = PlanningPipeline(context: makeContext(root: root), llmClient: nil)
+        let draft = LLMPlanDraft(
+            intentAnalysis: IntentAnalysis.highConfidence(
+                prompt: "organize my files",
+                normalizedIntent: "Organize files",
+                category: .fileWorkflow,
+                reasons: ["Fake planner draft for validation test."],
+                riskLevel: .medium
+            ),
+            executionPlan: ExecutionPlan(
+                title: "Bad plan",
+                summary: "Uses an unknown action.",
+                steps: [
+                    PlanStep(
+                        id: "bad",
+                        title: "Rename files",
+                        actionID: "renameFiles",
+                        expectedResult: "Files are renamed."
+                    )
+                ]
+            )
+        )
+
+        XCTAssertThrowsError(try pipeline.task(from: draft, prompt: "organize my files")) { error in
+            XCTAssertTrue(String(describing: error).contains("renameFiles"))
+        }
+    }
+
+    func testPlannerRejectsSourceFolderWrite() throws {
+        let root = try makeTempRoot()
+        let input = root.appendingPathComponent("Input", isDirectory: true)
+        try FileManager.default.createDirectory(at: input, withIntermediateDirectories: true)
+        let pipeline = PlanningPipeline(context: makeContext(root: root), llmClient: nil)
+        let draft = LLMPlanDraft(
+            intentAnalysis: IntentAnalysis.highConfidence(
+                prompt: "summarize files",
+                normalizedIntent: "Summarize files",
+                category: .fileWorkflow,
+                reasons: ["Fake planner draft for validation test."],
+                riskLevel: .medium
+            ),
+            executionPlan: ExecutionPlan(
+                title: "Unsafe write",
+                summary: "Attempts to write into the source folder.",
+                steps: [
+                    PlanStep(
+                        id: "write",
+                        title: "Write Markdown summary",
+                        actionID: "writeMarkdownSummary",
+                        arguments: ["outputPath": .string(input.appendingPathComponent("summary.md").path)],
+                        expectedResult: "A summary is written."
+                    )
+                ]
+            )
+        )
+
+        XCTAssertThrowsError(try pipeline.task(from: draft, prompt: "summarize files")) { error in
+            XCTAssertTrue(String(describing: error).contains("pathNotAllowed"))
+        }
+    }
+
+    func testAgentRunnerUsesFakeLLMPlannerWhenNoDeterministicPlanMatches() async throws {
+        let root = try makeTempRoot()
+        let context = makeContext(root: root)
+        let input = root.appendingPathComponent("Input", isDirectory: true)
+        try FileManager.default.createDirectory(at: input, withIntermediateDirectories: true)
+        try writeBytes(count: 10, to: input.appendingPathComponent("notes.txt"))
+        let output = context.outputRoot.appendingPathComponent("fake-llm-summary.md")
+
+        let draft = LLMPlanDraft(
+            intentAnalysis: IntentAnalysis.highConfidence(
+                prompt: "inventory this workspace safely",
+                normalizedIntent: "Write a file inventory",
+                category: .fileWorkflow,
+                reasons: ["Fake planner resolved a safe file workflow."],
+                riskLevel: .medium
+            ),
+            executionPlan: ExecutionPlan(
+                title: "Inventory files",
+                summary: "List files and write a Markdown summary.",
+                steps: [
+                    PlanStep(
+                        id: "list",
+                        title: "List files",
+                        actionID: "listFiles",
+                        arguments: ["folderPath": .string(input.path)],
+                        expectedResult: "Files are listed."
+                    ),
+                    PlanStep(
+                        id: "write",
+                        title: "Write Markdown summary",
+                        actionID: "writeMarkdownSummary",
+                        arguments: ["outputPath": .string(output.path)],
+                        expectedResult: "Summary is written."
+                    )
+                ],
+                expectedOutputs: [output.path],
+                verifierExpectations: ["Markdown exists."],
+                riskNotes: ["Writes only to managed outputs."]
+            )
+        )
+
+        let runner = AgentRunner(
+            context: context,
+            llmPlanClient: FakeLLMPlanClient(draft: draft)
+        )
+        let task = try await runner.prepare(prompt: "inventory this workspace safely")
+
+        XCTAssertEqual(task.recipeName, PlanningPipeline.dynamicRecipeName)
+        XCTAssertEqual(task.executionPlan?.title, "Inventory files")
+        XCTAssertEqual(task.outputPaths, [output])
+    }
+
+    func testSpotifyPromptRoutesToHighConfidenceMediaPlayback() async throws {
+        let root = try makeTempRoot()
+        let spotifyApp = RecordingSpotifyAppClient()
+        let runner = AgentRunner(
+            context: makeContext(root: root, spotifyAppClient: spotifyApp),
+            llmPlanClient: nil
+        )
+
+        let task = try await runner.prepare(prompt: "play shoot to thrill on spotify")
+
+        XCTAssertEqual(task.recipeName, PlanningPipeline.mediaRecipeName)
+        XCTAssertEqual(task.intentAnalysis?.category, .mediaPlayback)
+        XCTAssertEqual(task.intentAnalysis?.confidenceBand, .high)
+        XCTAssertTrue(task.isExecutable)
+        XCTAssertEqual(task.metadata["trackURI"], "spotify:track:shoot2thrill")
+        XCTAssertEqual(task.executionPlan?.steps.map(\.actionID), [
+            "media.spotify.resolveTrack",
+            "media.spotify.openApp",
+            "media.spotify.playTrackURI",
+            "media.spotify.verifyPlayback"
+        ])
+    }
+
+    func testSpotifyMissingTrackQueryDisablesRun() async throws {
+        let root = try makeTempRoot()
+        let runner = AgentRunner(
+            context: makeContext(root: root, spotifyAppClient: RecordingSpotifyAppClient()),
+            llmPlanClient: nil
+        )
+
+        let task = try await runner.prepare(prompt: "play on spotify")
+
+        XCTAssertEqual(task.recipeName, PlanningPipeline.clarificationRecipeName)
+        XCTAssertEqual(task.intentAnalysis?.category, .mediaPlayback)
+        XCTAssertEqual(task.intentAnalysis?.confidenceBand, .medium)
+        XCTAssertTrue(task.intentAnalysis?.missingSlots.contains("trackQuery") == true)
+        XCTAssertFalse(task.isExecutable)
+    }
+
+    func testSpotifyMissingCredentialsUsesLocalSearchFallback() async throws {
+        let root = try makeTempRoot()
+        let resolver = FakeSpotifyCatalogResolver(isConfigured: false)
+        let runner = AgentRunner(
+            context: makeContext(
+                root: root,
+                spotifyCatalogResolver: resolver,
+                spotifyAppClient: RecordingSpotifyAppClient()
+            ),
+            llmPlanClient: nil
+        )
+
+        let task = try await runner.prepare(prompt: "play shoot to thrill on spotify")
+
+        XCTAssertEqual(task.recipeName, PlanningPipeline.mediaRecipeName)
+        XCTAssertEqual(task.intentAnalysis?.category, .mediaPlayback)
+        XCTAssertEqual(task.intentAnalysis?.confidenceBand, .high)
+        XCTAssertTrue(task.isExecutable)
+        XCTAssertNil(task.metadata["trackURI"])
+        XCTAssertEqual(task.metadata["resolutionMode"], "localSearch")
+        XCTAssertEqual(task.executionPlan?.steps.map(\.actionID), [
+            "media.spotify.openApp",
+            "media.spotify.searchAndPlayTopResult",
+            "media.spotify.verifyPlayback"
+        ])
+    }
+
+    func testSpotifyDirectTrackURIDoesNotNeedCatalogCredentials() async throws {
+        let root = try makeTempRoot()
+        let runner = AgentRunner(
+            context: makeContext(
+                root: root,
+                spotifyCatalogResolver: FakeSpotifyCatalogResolver(isConfigured: false),
+                spotifyAppClient: RecordingSpotifyAppClient()
+            ),
+            llmPlanClient: nil
+        )
+
+        let task = try await runner.prepare(prompt: "play spotify:track:abc123 on Spotify")
+
+        XCTAssertEqual(task.recipeName, PlanningPipeline.mediaRecipeName)
+        XCTAssertEqual(task.metadata["trackURI"], "spotify:track:abc123")
+        XCTAssertTrue(task.isExecutable)
+    }
+
+    func testUnknownMediaAppIsUnsupported() async throws {
+        let root = try makeTempRoot()
+        let runner = AgentRunner(context: makeContext(root: root), llmPlanClient: nil)
+
+        do {
+            _ = try await runner.prepare(prompt: "play shoot to thrill on Apple Music")
+            XCTFail("Expected unsupported media app")
+        } catch AgentError.unsupportedPromptWithSuggestion(let message) {
+            XCTAssertTrue(message.contains("Spotify only"))
+        } catch {
+            XCTFail("Unexpected error: \(error)")
+        }
+    }
+
+    func testSpotifyPlaybackExecutorOpensPlaysAndVerifies() async throws {
+        let root = try makeTempRoot()
+        let spotifyApp = RecordingSpotifyAppClient()
+        let runner = AgentRunner(
+            context: makeContext(root: root, spotifyAppClient: spotifyApp),
+            llmPlanClient: nil
+        )
+        let task = try await runner.prepare(prompt: "play shoot to thrill on spotify")
+        let events = await collect(runner.run(task: task))
+
+        XCTAssertTrue(spotifyApp.didOpen)
+        XCTAssertEqual(spotifyApp.playedURI, "spotify:track:shoot2thrill")
+        XCTAssertTrue(events.contains { $0.kind == .verificationPassed && $0.message.contains("Spotify is playing Shoot to Thrill") })
+        XCTAssertTrue(events.last(where: { $0.kind == .completed })?.artifactPaths.isEmpty == true)
+    }
+
+    func testSpotifyLocalSearchExecutorSearchesPlaysAndVerifies() async throws {
+        let root = try makeTempRoot()
+        let spotifyApp = RecordingSpotifyAppClient()
+        let runner = AgentRunner(
+            context: makeContext(
+                root: root,
+                spotifyCatalogResolver: FakeSpotifyCatalogResolver(isConfigured: false),
+                spotifyAppClient: spotifyApp
+            ),
+            llmPlanClient: nil
+        )
+        let task = try await runner.prepare(prompt: "play shoot to thrill on spotify")
+        let events = await collect(runner.run(task: task))
+
+        XCTAssertTrue(spotifyApp.didOpen)
+        XCTAssertEqual(spotifyApp.searchedQuery, "shoot to thrill")
+        XCTAssertNil(spotifyApp.playedURI)
+        XCTAssertTrue(events.contains { $0.kind == .verificationPassed && $0.message.contains("Spotify is playing Shoot to Thrill") })
+    }
+
+    func testSpotifyPlaybackVerificationFailsWhenPaused() async throws {
+        let root = try makeTempRoot()
+        let spotifyApp = RecordingSpotifyAppClient(playback: SpotifyPlaybackState(
+            playerState: "paused",
+            trackName: "Shoot to Thrill",
+            artist: "AC/DC",
+            album: "Back in Black",
+            uri: "spotify:track:shoot2thrill"
+        ))
+        let runner = AgentRunner(
+            context: makeContext(root: root, spotifyAppClient: spotifyApp),
+            llmPlanClient: nil
+        )
+        let task = try await runner.prepare(prompt: "play shoot to thrill on spotify")
+        let events = await collect(runner.run(task: task))
+
+        XCTAssertTrue(events.contains { $0.kind == .verificationFailed && $0.message.contains("not playing") })
+    }
+
+    func testSpotifyPlaybackVerificationFailsWhenTrackDoesNotMatch() async throws {
+        let root = try makeTempRoot()
+        let spotifyApp = RecordingSpotifyAppClient(playback: SpotifyPlaybackState(
+            playerState: "playing",
+            trackName: "Thunderstruck",
+            artist: "AC/DC",
+            album: "The Razors Edge",
+            uri: "spotify:track:other"
+        ))
+        let runner = AgentRunner(
+            context: makeContext(root: root, spotifyAppClient: spotifyApp),
+            llmPlanClient: nil
+        )
+        let task = try await runner.prepare(prompt: "play shoot to thrill on spotify")
+        let events = await collect(runner.run(task: task))
+
+        XCTAssertTrue(events.contains { $0.kind == .verificationFailed && $0.message.contains("expected Shoot to Thrill") })
+    }
+
+    func testSpotifyLikedSongsPromptRoutesToVisualExtractionPlan() async throws {
+        let root = try makeTempRoot()
+        let runner = AgentRunner(
+            context: makeContext(root: root, spotifyLibraryClient: RecordingSpotifyLibraryClient()),
+            llmPlanClient: nil
+        )
+
+        let task = try await runner.prepare(prompt: "go to my liked songs and create a csv of my first 10 liked songs on Spotify")
+
+        XCTAssertEqual(task.recipeName, PlanningPipeline.visualExtractionRecipeName)
+        XCTAssertEqual(task.intentAnalysis?.category, .visualExtraction)
+        XCTAssertEqual(task.intentAnalysis?.confidenceBand, .high)
+        XCTAssertTrue(task.isExecutable)
+        XCTAssertEqual(task.metadata["requestedCount"], "10")
+        XCTAssertEqual(task.outputPaths.first?.pathExtension, "csv")
+        XCTAssertEqual(task.executionPlan?.steps.map(\.actionID), [
+            "spotify.library.openLikedSongs",
+            "mac.window.capture",
+            "mac.vision.ocrText",
+            "spotify.library.extractVisibleTracks",
+            "file.prepareCSVPreview"
+        ])
+    }
+
+    func testSpotifyLikedSongsMissingSpotifyAppDisablesRun() async throws {
+        let root = try makeTempRoot()
+        let runner = AgentRunner(
+            context: makeContext(root: root, spotifyLibraryClient: RecordingSpotifyLibraryClient(isInstalled: false)),
+            llmPlanClient: nil
+        )
+
+        let task = try await runner.prepare(prompt: "export first 10 Spotify liked songs to csv")
+
+        XCTAssertEqual(task.recipeName, PlanningPipeline.clarificationRecipeName)
+        XCTAssertEqual(task.intentAnalysis?.category, .visualExtraction)
+        XCTAssertEqual(task.intentAnalysis?.confidenceBand, .medium)
+        XCTAssertTrue(task.intentAnalysis?.missingSlots.contains("Spotify app") == true)
+        XCTAssertFalse(task.isExecutable)
+    }
+
+    func testVisualRowParserBuildsOrderedTrackRowsFromFakeOCR() {
+        let observations = [
+            ocr("Liked Songs", x: 0.10, y: 0.90),
+            ocr("Title", x: 0.10, y: 0.84),
+            ocr("Back In Black", x: 0.12, y: 0.78),
+            ocr("AC/DC", x: 0.36, y: 0.78),
+            ocr("Back In Black", x: 0.58, y: 0.78),
+            ocr("The Chain", x: 0.12, y: 0.70),
+            ocr("Fleetwood Mac", x: 0.36, y: 0.70),
+            ocr("Rumours", x: 0.58, y: 0.70)
+        ]
+
+        let result = VisualRowParser().parseSpotifyLikedSongs(observations: observations, requestedCount: 2)
+
+        XCTAssertEqual(result.rows.map(\.title), ["Back In Black", "The Chain"])
+        XCTAssertEqual(result.rows.map(\.artists), ["AC/DC", "Fleetwood Mac"])
+        XCTAssertEqual(result.rows.map(\.albumOrSource), ["Back In Black", "Rumours"])
+        XCTAssertTrue(result.warnings.isEmpty)
+    }
+
+    func testVisualRowParserWarnsForLowConfidenceOCR() {
+        let observations = [
+            ocr("One More Time", x: 0.12, y: 0.78, confidence: 0.40),
+            ocr("Daft Punk", x: 0.36, y: 0.78, confidence: 0.42),
+            ocr("Discovery", x: 0.58, y: 0.78, confidence: 0.44)
+        ]
+
+        let result = VisualRowParser().parseSpotifyLikedSongs(observations: observations, requestedCount: 1)
+
+        XCTAssertEqual(result.rows.count, 1)
+        XCTAssertTrue(result.warnings.contains { $0.contains("low OCR confidence") })
+    }
+
+    func testVisualRowParserWarnsWhenFewerThanRequestedRowsAreVisible() {
+        let observations = [
+            ocr("One More Time", x: 0.12, y: 0.78),
+            ocr("Daft Punk", x: 0.36, y: 0.78),
+            ocr("Discovery", x: 0.58, y: 0.78)
+        ]
+
+        let result = VisualRowParser().parseSpotifyLikedSongs(observations: observations, requestedCount: 10)
+
+        XCTAssertEqual(result.rows.count, 1)
+        XCTAssertTrue(result.warnings.contains { $0.contains("Only 1 visible row") })
+    }
+
+    func testCSVWriterEscapesFieldsAndVerifierChecksSchema() throws {
+        let root = try makeTempRoot()
+        let context = makeContext(root: root)
+        let output = context.outputRoot.appendingPathComponent("liked.csv")
+        let preview = ExtractionPreview(
+            taskID: UUID(),
+            requestedCount: 1,
+            rows: [
+                ExtractedTrackRow(
+                    index: 1,
+                    title: "Hello, \"World\"",
+                    artists: "Artist\nName",
+                    albumOrSource: "Album, Deluxe",
+                    confidence: 0.91,
+                    rawOCR: "Hello, \"World\"\nArtist"
+                )
+            ],
+            warnings: [],
+            sourceScreenshotPath: context.workspaceRoot.appendingPathComponent("proof.png"),
+            proposedOutputPath: output,
+            createdAt: Date(timeIntervalSince1970: 1)
+        )
+
+        let written = try context.csvWriter.write(preview: preview, context: context)
+        let csv = try String(contentsOf: written, encoding: .utf8)
+
+        XCTAssertTrue(csv.contains("\"Hello, \"\"World\"\"\""))
+        XCTAssertTrue(csv.contains("\"Artist\nName\""))
+        XCTAssertNoThrow(try context.csvWriter.verifyCSV(at: written, expectedRowCount: 1))
+
+        let bad = context.outputRoot.appendingPathComponent("bad.csv")
+        try "index,title\n1,\n".write(to: bad, atomically: true, encoding: .utf8)
+        XCTAssertThrowsError(try context.csvWriter.verifyCSV(at: bad, expectedRowCount: 1))
+    }
+
+    func testSaveExtractionPreviewRejectsWritesOutsideManagedOutputs() async throws {
+        let root = try makeTempRoot()
+        let context = makeContext(root: root)
+        let runner = AgentRunner(context: context, llmPlanClient: nil)
+        let task = try await runner.prepare(prompt: "export first 10 Spotify liked songs to csv")
+        let preview = ExtractionPreview(
+            taskID: task.id,
+            requestedCount: 1,
+            rows: [ExtractedTrackRow(index: 1, title: "Song", artists: "Artist", albumOrSource: "Album", confidence: 0.9, rawOCR: "Song | Artist | Album")],
+            warnings: [],
+            sourceScreenshotPath: context.workspaceRoot.appendingPathComponent("proof.png"),
+            proposedOutputPath: root.appendingPathComponent("outside.csv"),
+            createdAt: Date(timeIntervalSince1970: 1)
+        )
+
+        XCTAssertThrowsError(try runner.saveExtractionPreview(preview, for: task))
+    }
+
+    func testVisualExtractionRunProducesPreviewAndSaveCreatesCSVSummary() async throws {
+        let root = try makeTempRoot()
+        let libraryClient = RecordingSpotifyLibraryClient()
+        let screenCapture = RecordingScreenCaptureClient()
+        let context = makeContext(
+            root: root,
+            spotifyLibraryClient: libraryClient,
+            windowLocator: RecordingWindowLocator(),
+            screenCaptureClient: screenCapture,
+            ocrClient: FakeOCRClient(observations: [
+                ocr("Song A", x: 0.12, y: 0.78),
+                ocr("Artist A", x: 0.36, y: 0.78),
+                ocr("Album A", x: 0.58, y: 0.78),
+                ocr("Song B", x: 0.12, y: 0.70),
+                ocr("Artist B", x: 0.36, y: 0.70),
+                ocr("Album B", x: 0.58, y: 0.70)
+            ])
+        )
+        let runner = AgentRunner(context: context, llmPlanClient: nil)
+        let task = try await runner.prepare(prompt: "export first 2 Spotify liked songs to csv")
+
+        let events = await collect(runner.run(task: task))
+        let preview = try XCTUnwrap(events.compactMap(\.extractionPreview).last)
+
+        XCTAssertTrue(libraryClient.didOpenLikedSongs)
+        XCTAssertNotNil(screenCapture.capturedOutput)
+        XCTAssertEqual(preview.rows.map(\.title), ["Song A", "Song B"])
+        XCTAssertFalse(FileManager.default.fileExists(atPath: preview.proposedOutputPath.path))
+        XCTAssertTrue(events.last(where: { $0.kind == .completed })?.artifactPaths.isEmpty == true)
+
+        let summary = try runner.saveExtractionPreview(preview, for: task)
+
+        XCTAssertTrue(FileManager.default.fileExists(atPath: preview.proposedOutputPath.path))
+        XCTAssertEqual(summary.verificationStatus, .passed)
+        XCTAssertTrue(summary.artifactPaths.contains(preview.proposedOutputPath))
+        XCTAssertTrue(summary.verifierMessage.contains("Verified 2 Spotify liked song rows"))
+    }
+
+    private func makeContext(
+        root: URL,
+        spotifyCatalogResolver: any SpotifyCatalogResolver = FakeSpotifyCatalogResolver(),
+        spotifyAppClient: any SpotifyAppClient = RecordingSpotifyAppClient(),
+        spotifyLibraryClient: any SpotifyLibraryClient = RecordingSpotifyLibraryClient(),
+        windowLocator: any WindowLocator = RecordingWindowLocator(),
+        screenCaptureClient: any ScreenCaptureClient = RecordingScreenCaptureClient(),
+        ocrClient: any OCRClient = FakeOCRClient()
+    ) -> AgentContext {
         AgentContext(
             workspaceRoot: root.appendingPathComponent("workspace", isDirectory: true),
             outputRoot: root.appendingPathComponent("Outputs", isDirectory: true),
             docConverter: MockDocConverter(),
             hackerNewsClient: FixtureHackerNewsClient(),
             urlPresenter: NoopURLPresenter(),
+            spotifyCatalogResolver: spotifyCatalogResolver,
+            spotifyAppClient: spotifyAppClient,
+            spotifyLibraryClient: spotifyLibraryClient,
+            windowLocator: windowLocator,
+            screenCaptureClient: screenCaptureClient,
+            ocrClient: ocrClient,
             dateProvider: { Date(timeIntervalSince1970: 1_775_000_000) }
         )
     }
@@ -376,7 +959,7 @@ final class AgentCoreTests: XCTestCase {
     }
 
     private func writeBytes(count: Int, to url: URL) throws {
-        try Data(repeating: UInt8(count), count: count).write(to: url)
+        try Data(repeating: UInt8(count % 256), count: count).write(to: url)
     }
 
     private func collect(_ stream: AsyncStream<TaskEvent>) async -> [TaskEvent] {
@@ -385,6 +968,19 @@ final class AgentCoreTests: XCTestCase {
             events.append(event)
         }
         return events
+    }
+
+    private func ocr(
+        _ text: String,
+        x: CGFloat,
+        y: CGFloat,
+        confidence: Double = 0.92
+    ) -> OCRObservation {
+        OCRObservation(
+            text: text,
+            confidence: confidence,
+            boundingBox: CGRect(x: x, y: y, width: 0.18, height: 0.02)
+        )
     }
 }
 
@@ -397,6 +993,175 @@ private struct FixtureHackerNewsClient: HackerNewsClient {
                 url: URL(string: "https://example.com/story-\($0)")!
             )
         }
+    }
+}
+
+private struct FakeLLMPlanClient: LLMPlanClient {
+    let draft: LLMPlanDraft
+
+    func draftPlan(
+        prompt: String,
+        actionRegistry: ActionRegistry,
+        planningContext: LLMPlanningContext
+    ) async throws -> LLMPlanDraft {
+        draft
+    }
+}
+
+private struct FakeSpotifyCatalogResolver: SpotifyCatalogResolver {
+    let isConfigured: Bool
+    let candidate: SpotifyTrackCandidate
+
+    init(
+        isConfigured: Bool = true,
+        candidate: SpotifyTrackCandidate = SpotifyTrackCandidate(
+            query: "shoot to thrill",
+            name: "Shoot to Thrill",
+            artist: "AC/DC",
+            album: "Back in Black",
+            uri: "spotify:track:shoot2thrill",
+            externalURL: URL(string: "https://open.spotify.com/track/shoot2thrill")
+        )
+    ) {
+        self.isConfigured = isConfigured
+        self.candidate = candidate
+    }
+
+    func resolveTrack(query: String) async throws -> SpotifyTrackCandidate {
+        guard isConfigured else {
+            throw AgentError.missingDependency("missing spotify credentials")
+        }
+        return SpotifyTrackCandidate(
+            query: query,
+            name: candidate.name,
+            artist: candidate.artist,
+            album: candidate.album,
+            uri: candidate.uri,
+            externalURL: candidate.externalURL
+        )
+    }
+}
+
+private final class RecordingSpotifyAppClient: SpotifyAppClient {
+    var isInstalled: Bool
+    var scriptingSupported: Bool
+    private(set) var didOpen = false
+    private(set) var playedURI: String?
+    private(set) var searchedQuery: String?
+    private var playback: SpotifyPlaybackState?
+
+    init(
+        isInstalled: Bool = true,
+        scriptingSupported: Bool = true,
+        playback: SpotifyPlaybackState? = nil
+    ) {
+        self.isInstalled = isInstalled
+        self.scriptingSupported = scriptingSupported
+        self.playback = playback
+    }
+
+    func open() throws {
+        didOpen = true
+    }
+
+    func playTrack(uri: String) throws {
+        playedURI = uri
+        if playback == nil {
+            playback = SpotifyPlaybackState(
+                playerState: "playing",
+                trackName: "Shoot to Thrill",
+                artist: "AC/DC",
+                album: "Back in Black",
+                uri: uri
+            )
+        }
+    }
+
+    func searchAndPlayTopResult(query: String) throws {
+        searchedQuery = query
+        if playback == nil {
+            playback = SpotifyPlaybackState(
+                playerState: "playing",
+                trackName: "Shoot to Thrill",
+                artist: "AC/DC",
+                album: "Back in Black",
+                uri: "spotify:track:shoot2thrill"
+            )
+        }
+    }
+
+    func currentPlayback() throws -> SpotifyPlaybackState {
+        playback ?? SpotifyPlaybackState(
+            playerState: "stopped",
+            trackName: "",
+            artist: "",
+            album: "",
+            uri: ""
+        )
+    }
+}
+
+private final class RecordingSpotifyLibraryClient: SpotifyLibraryClient {
+    var isInstalled: Bool
+    private(set) var didOpenLikedSongs = false
+
+    init(isInstalled: Bool = true) {
+        self.isInstalled = isInstalled
+    }
+
+    func openLikedSongs() throws {
+        guard isInstalled else {
+            throw AgentError.missingDependency("Spotify is missing")
+        }
+        didOpenLikedSongs = true
+    }
+}
+
+private struct RecordingWindowLocator: WindowLocator {
+    let window: MacWindowInfo
+
+    init(window: MacWindowInfo = MacWindowInfo(
+        windowID: 42,
+        ownerName: "Spotify",
+        title: "Spotify",
+        bounds: CGRect(x: 0, y: 0, width: 900, height: 700)
+    )) {
+        self.window = window
+    }
+
+    func locateWindow(ownerName: String) throws -> MacWindowInfo {
+        guard ownerName == window.ownerName else {
+            throw AgentError.executionFailed("missing window")
+        }
+        return window
+    }
+}
+
+private final class RecordingScreenCaptureClient: ScreenCaptureClient {
+    private(set) var capturedOutput: URL?
+
+    func capture(window: MacWindowInfo, to outputURL: URL) throws -> URL {
+        capturedOutput = outputURL
+        try FileManager.default.createDirectory(
+            at: outputURL.deletingLastPathComponent(),
+            withIntermediateDirectories: true
+        )
+        try Data("fake-screenshot".utf8).write(to: outputURL)
+        return outputURL
+    }
+}
+
+private struct FakeOCRClient: OCRClient {
+    var isAvailable: Bool
+    var observations: [OCRObservation]
+
+    init(isAvailable: Bool = true, observations: [OCRObservation] = []) {
+        self.isAvailable = isAvailable
+        self.observations = observations
+    }
+
+    func recognizeText(in imageURL: URL) throws -> [OCRObservation] {
+        observations
     }
 }
 

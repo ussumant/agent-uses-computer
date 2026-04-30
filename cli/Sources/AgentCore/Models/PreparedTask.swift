@@ -11,6 +11,8 @@ public struct PreparedTask: Identifiable, Equatable {
     public let stageLabels: [String]
     public let metadata: [String: String]
     public let createdAt: Date
+    public let intentAnalysis: IntentAnalysis?
+    public let executionPlan: ExecutionPlan?
 
     public init(
         id: UUID = UUID(),
@@ -22,7 +24,9 @@ public struct PreparedTask: Identifiable, Equatable {
         safetyWarnings: [String] = [],
         stageLabels: [String],
         metadata: [String: String],
-        createdAt: Date
+        createdAt: Date,
+        intentAnalysis: IntentAnalysis? = nil,
+        executionPlan: ExecutionPlan? = nil
     ) {
         self.id = id
         self.recipeName = recipeName
@@ -34,5 +38,38 @@ public struct PreparedTask: Identifiable, Equatable {
         self.stageLabels = stageLabels
         self.metadata = metadata
         self.createdAt = createdAt
+        self.intentAnalysis = intentAnalysis
+        self.executionPlan = executionPlan
+    }
+
+    public var isExecutable: Bool {
+        intentAnalysis?.canExecute ?? true
+    }
+
+    public var needsClarification: Bool {
+        guard let intentAnalysis else { return false }
+        return intentAnalysis.recommendedAction == .clarify
+            || intentAnalysis.confidenceBand == .medium
+            || !intentAnalysis.missingSlots.isEmpty
+    }
+
+    public func withPlanning(
+        intentAnalysis: IntentAnalysis,
+        executionPlan: ExecutionPlan
+    ) -> PreparedTask {
+        PreparedTask(
+            id: id,
+            recipeName: recipeName,
+            prompt: prompt,
+            inputSummary: inputSummary,
+            outputPaths: outputPaths,
+            dryRunSummary: dryRunSummary,
+            safetyWarnings: safetyWarnings,
+            stageLabels: stageLabels,
+            metadata: metadata,
+            createdAt: createdAt,
+            intentAnalysis: intentAnalysis,
+            executionPlan: executionPlan
+        )
     }
 }

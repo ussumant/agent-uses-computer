@@ -7,6 +7,13 @@ public struct AgentContext {
     public let docConverter: any DocConverter
     public let hackerNewsClient: any HackerNewsClient
     public let urlPresenter: any URLPresenter
+    public let spotifyCatalogResolver: any SpotifyCatalogResolver
+    public let spotifyAppClient: any SpotifyAppClient
+    public let spotifyLibraryClient: any SpotifyLibraryClient
+    public let windowLocator: any WindowLocator
+    public let screenCaptureClient: any ScreenCaptureClient
+    public let ocrClient: any OCRClient
+    public let csvWriter: CSVWriter
     public let dateProvider: () -> Date
 
     public init(
@@ -15,6 +22,13 @@ public struct AgentContext {
         docConverter: any DocConverter,
         hackerNewsClient: any HackerNewsClient,
         urlPresenter: any URLPresenter,
+        spotifyCatalogResolver: any SpotifyCatalogResolver = LiveSpotifyCatalogResolver(),
+        spotifyAppClient: any SpotifyAppClient = LiveSpotifyAppClient(),
+        spotifyLibraryClient: any SpotifyLibraryClient = LiveSpotifyLibraryClient(),
+        windowLocator: any WindowLocator = LiveWindowLocator(),
+        screenCaptureClient: any ScreenCaptureClient = LiveScreenCaptureClient(),
+        ocrClient: any OCRClient = VisionOCRClient(),
+        csvWriter: CSVWriter = CSVWriter(),
         dateProvider: @escaping () -> Date = Date.init
     ) {
         self.workspaceRoot = workspaceRoot.standardizedFileURL
@@ -26,6 +40,13 @@ public struct AgentContext {
         self.docConverter = docConverter
         self.hackerNewsClient = hackerNewsClient
         self.urlPresenter = urlPresenter
+        self.spotifyCatalogResolver = spotifyCatalogResolver
+        self.spotifyAppClient = spotifyAppClient
+        self.spotifyLibraryClient = spotifyLibraryClient
+        self.windowLocator = windowLocator
+        self.screenCaptureClient = screenCaptureClient
+        self.ocrClient = ocrClient
+        self.csvWriter = csvWriter
         self.dateProvider = dateProvider
     }
 
@@ -40,7 +61,14 @@ public struct AgentContext {
             outputRoot: root.appendingPathComponent("Outputs", isDirectory: true),
             docConverter: mockDocuments ? MockDocConverter() : LibreOfficeDocConverter(),
             hackerNewsClient: LiveHackerNewsClient(),
-            urlPresenter: LiveURLPresenter()
+            urlPresenter: LiveURLPresenter(),
+            spotifyCatalogResolver: LiveSpotifyCatalogResolver(),
+            spotifyAppClient: LiveSpotifyAppClient(),
+            spotifyLibraryClient: LiveSpotifyLibraryClient(),
+            windowLocator: LiveWindowLocator(),
+            screenCaptureClient: LiveScreenCaptureClient(),
+            ocrClient: VisionOCRClient(),
+            csvWriter: CSVWriter()
         )
     }
 

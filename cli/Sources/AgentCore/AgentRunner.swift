@@ -3,18 +3,24 @@ import Foundation
 public final class AgentRunner {
     private let recipes: [any Recipe]
     private let context: AgentContext
+    private let planningPipeline: PlanningPipeline
 
     public init(
         recipes: [any Recipe]? = nil,
-        context: AgentContext = .live()
+        context: AgentContext = .live(),
+        llmPlanClient: (any LLMPlanClient)? = OpenAIPlanClient.fromEnvironment()
     ) {
         self.recipes = recipes ?? [
             LargestFilesZipRecipe(),
             DocxToPdfRecipe(),
             HackerNewsToMarkdownRecipe(),
+            DynamicFileWorkflowRecipe(),
+            MediaPlaybackRecipe(),
+            VisualExtractionRecipe(),
             GenericMacActionRecipe()
         ]
         self.context = context
+        self.planningPipeline = PlanningPipeline(context: context, llmClient: llmPlanClient)
     }
 
     public func prepare(prompt: String) async throws -> PreparedTask {
@@ -33,8 +39,17 @@ public final class AgentRunner {
 
         for recipe in recipes {
             if let task = try recipe.prepare(prompt: trimmedPrompt, context: context) {
-                return task
+                let category: IntentCategory = recipe.name == "GenericMacAction" ? .genericMacAction : .v1Recipe
+                let planning = PlanningPipeline.cannedPlan(for: task, category: category)
+                return task.withPlanning(
+                    intentAnalysis: planning.0,
+                    executionPlan: planning.1
+                )
             }
+        }
+
+        if let plannedTask = try await planningPipeline.prepare(prompt: trimmedPrompt) {
+            return plannedTask
         }
 
         if let guidance = bestGuidance(for: trimmedPrompt) {
@@ -52,6 +67,10 @@ public final class AgentRunner {
                 }
 
                 do {
+                    guard task.isExecutable else {
+                        throw AgentError.invalidPrompt("This plan needs clarification before it can run.")
+                    }
+
                     guard let recipe = recipes.first(where: { $0.name == task.recipeName }) else {
                         throw AgentError.unsupportedPrompt
                     }
@@ -92,6 +111,43 @@ public final class AgentRunner {
                 continuation.finish()
             }
         }
+    }
+
+    public func saveExtractionPreview(_ preview: ExtractionPreview, for task: PreparedTask) throws -> TaskRunSummary {
+        guard task.recipeName == PlanningPipeline.visualExtractionRecipeName else {
+            throw AgentError.invalidPrompt("Save CSV is only available for visual extraction previews.")
+        }
+        guard preview.taskID == task.id else {
+            throw AgentError.invalidPrompt("This preview does not belong to the prepared task.")
+        }
+
+        try context.ensureManagedDirectories()
+        let output = try context.csvWriter.write(preview: preview, context: context)
+        let screenshot = preview.sourceScreenshotPath
+        if FileManager.default.fileExists(atPath: screenshot.path) {
+            try context.pathPolicy.ensureAllowedOutput(screenshot)
+        }
+
+        return TaskRunSummary(
+            id: task.id,
+            recipeName: task.recipeName,
+            prompt: task.prompt,
+            inputs: task.inputSummary + [
+                "Rows saved: \(preview.rows.count)",
+                "Screenshot proof: \(screenshot.path)"
+            ],
+            plannedOutputs: [preview.proposedOutputPath],
+            artifactPaths: FileManager.default.fileExists(atPath: screenshot.path) ? [output, screenshot] : [output],
+            verificationStatus: .passed,
+            verifierMessage: "Verified \(preview.rows.count) Spotify liked song row\(preview.rows.count == 1 ? "" : "s") in CSV.",
+            errorMessage: nil,
+            intentSummary: task.intentAnalysis?.normalizedIntent,
+            intentConfidence: task.intentAnalysis?.confidence,
+            intentConfidenceBand: task.intentAnalysis?.confidenceBand,
+            planTitle: task.executionPlan?.title,
+            startedAt: preview.createdAt,
+            finishedAt: context.dateProvider()
+        )
     }
 
     public func runDoctor(networkCheck: @escaping Doctor.NetworkCheck = Doctor.defaultNetworkCheck) async -> DoctorReport {
