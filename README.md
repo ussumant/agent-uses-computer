@@ -6,7 +6,19 @@ Minimal macOS agent for Project 1: it turns natural-language requests into verif
 
 **[Download AgentUsesComputer.dmg](https://github.com/ussumant/agent-uses-computer/releases/download/v0.1-demo/AgentUsesComputer.dmg)**
 
-Open the DMG, drag `auc.app` to Applications, then launch it from Applications. The app is signed to run locally, not Apple-notarized; on another Mac, use right-click **Open** if Gatekeeper blocks the first launch.
+Open the DMG, drag `auc.app` to Applications, then launch it from Applications.
+
+If macOS says Apple cannot check the app for malicious software, use the one-time Gatekeeper override:
+
+1. Click **Show in Finder**.
+2. Right-click `auc.app`.
+3. Click **Open**.
+4. If it is still blocked, open **System Settings -> Privacy & Security**.
+5. Scroll to the security message for `auc` and click **Open Anyway**.
+
+![macOS Privacy & Security Open Anyway button for auc](docs/images/gatekeeper-open-anyway.png)
+
+This appears because the demo app is signed to run locally, not Apple-notarized.
 
 The submission path focuses on the three assignment tasks: zip the largest files in a folder, convert `.docx` files to `.pdf`, and save the top Hacker News headlines to Markdown. Advanced experiments such as Spotify playback and screenshot/OCR extraction are optional capability packs and are not required for the core demo.
 
