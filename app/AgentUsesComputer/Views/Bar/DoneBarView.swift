@@ -47,8 +47,6 @@ struct DoneBarView: View {
             RoundedRectangle(cornerRadius: DesignTokens.Radius.xl)
                 .stroke(DesignTokens.Colors.success.opacity(0.30), lineWidth: 0.5)
         )
-        .shadow(color: .black.opacity(0.85), radius: 80, x: 0, y: 30)
-        .shadow(color: DesignTokens.Colors.glowGreen.opacity(glowOpacity), radius: 100, x: 0, y: 0)
         .onAppear { animateIn() }
     }
 

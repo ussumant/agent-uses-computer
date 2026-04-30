@@ -65,8 +65,6 @@ struct RunningPillView: View {
                                 )
                         }
                     )
-                    .shadow(color: DesignTokens.Colors.glowViolet, radius: 14, x: 0, y: 4)
-                    .shadow(color: .black.opacity(0.6), radius: 40, x: 0, y: 18)
 
                 // Pill content
                 HStack(spacing: 10) {
@@ -168,7 +166,6 @@ struct RunningPillView: View {
             RoundedRectangle(cornerRadius: DesignTokens.Radius.md)
                 .stroke(DesignTokens.Colors.borderMedium, lineWidth: 0.5)
         )
-        .shadow(color: .black.opacity(0.7), radius: 30, x: 0, y: 12)
     }
 
     @ViewBuilder

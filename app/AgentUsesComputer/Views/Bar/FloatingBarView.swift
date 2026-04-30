@@ -144,6 +144,5 @@ struct FloatingBarView: View {
             RoundedRectangle(cornerRadius: 24)
                 .stroke(DesignTokens.Colors.borderMedium, lineWidth: 0.5)
         )
-        .shadow(color: .black.opacity(0.85), radius: 80, x: 0, y: 30)
     }
 }

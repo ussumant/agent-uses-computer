@@ -74,8 +74,6 @@ struct RefusedBarView: View {
             RoundedRectangle(cornerRadius: DesignTokens.Radius.xl)
                 .stroke(DesignTokens.Colors.warning.opacity(0.32), lineWidth: 0.5)
         )
-        .shadow(color: .black.opacity(0.85), radius: 80, x: 0, y: 30)
-        .shadow(color: DesignTokens.Colors.glowAmber.opacity(0.45), radius: 60, x: 0, y: 0)
         .offset(x: shakeOffset)
         .onAppear {
             // Trigger shake 200ms after entry
