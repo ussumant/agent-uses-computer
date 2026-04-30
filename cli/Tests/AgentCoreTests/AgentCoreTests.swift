@@ -750,6 +750,19 @@ final class AgentCoreTests: XCTestCase {
         ])
     }
 
+    func testSpotifyLocalSearchScriptMovesIntoFirstResultBeforePlaying() throws {
+        let script = LiveSpotifyAppClient.localSearchAppleScript(query: "shoot to thrill")
+
+        XCTAssertTrue(script.contains("keystroke \"l\" using command down"))
+        XCTAssertTrue(script.contains("keystroke \"shoot to thrill\""))
+        XCTAssertTrue(script.contains("key code 125"))
+        XCTAssertTrue(script.contains("key code 36"))
+        XCTAssertLessThan(
+            try XCTUnwrap(script.range(of: "key code 125")?.lowerBound),
+            try XCTUnwrap(script.range(of: "key code 36")?.lowerBound)
+        )
+    }
+
     func testSpotifyLocalSearchRequiresAccessibilityPermission() async throws {
         let root = try makeTempRoot()
         let runner = AgentRunner(

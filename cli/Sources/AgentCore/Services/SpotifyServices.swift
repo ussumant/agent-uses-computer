@@ -193,9 +193,18 @@ public struct LiveSpotifyAppClient: SpotifyAppClient {
             throw AgentError.invalidPrompt("Spotify search needs a track name.")
         }
 
-        // Spotify exposes exact URI playback through AppleScript, but not a first-class
-        // search-and-play command. This fixed UI automation is the local fallback.
-        let script = """
+        let script = Self.localSearchAppleScript(query: cleanedQuery)
+        do {
+            _ = try runAppleScript(script)
+        } catch {
+            throw AgentError.executionFailed(
+                "Spotify local search could not be automated. Click Enable Computer Use in Settings, allow Agent Uses Computer or Xcode in System Settings > Privacy & Security > Accessibility and Automation, then try again. Details: \(error.localizedDescription)"
+            )
+        }
+    }
+
+    static func localSearchAppleScript(query: String) -> String {
+        """
         tell application "Spotify" to activate
         delay 0.7
         tell application "System Events"
@@ -207,21 +216,14 @@ public struct LiveSpotifyAppClient: SpotifyAppClient {
                 delay 0.2
                 keystroke "a" using command down
                 delay 0.1
-                keystroke \(appleScriptStringLiteral(cleanedQuery))
+                keystroke \(appleScriptStringLiteral(query))
                 delay 1.1
-                key code 36
-                delay 0.4
+                key code 125
+                delay 0.2
                 key code 36
             end tell
         end tell
         """
-        do {
-            _ = try runAppleScript(script)
-        } catch {
-            throw AgentError.executionFailed(
-                "Spotify local search could not be automated. Click Enable Computer Use in Settings, allow Agent Uses Computer or Xcode in System Settings > Privacy & Security > Accessibility and Automation, then try again. Details: \(error.localizedDescription)"
-            )
-        }
     }
 
     public func currentPlayback() throws -> SpotifyPlaybackState {
@@ -275,7 +277,7 @@ public struct LiveSpotifyAppClient: SpotifyAppClient {
         uri.range(of: #"^spotify:track:[A-Za-z0-9]+$"#, options: .regularExpression) != nil
     }
 
-    private func appleScriptStringLiteral(_ value: String) -> String {
+    private static func appleScriptStringLiteral(_ value: String) -> String {
         let escaped = value
             .replacingOccurrences(of: "\\", with: "\\\\")
             .replacingOccurrences(of: "\"", with: "\\\"")
