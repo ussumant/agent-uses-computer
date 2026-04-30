@@ -106,6 +106,10 @@ public struct PathPolicy {
             return cleanPathToken(String(prompt[capture]))
         }
 
+        if let namedCommonFolderSubpath = namedFolderInCommonFolderCandidate(in: prompt) {
+            return namedCommonFolderSubpath
+        }
+
         if let commonFolderSubpath = commonFolderSubpathCandidate(in: prompt) {
             return commonFolderSubpath
         }
@@ -119,6 +123,36 @@ public struct PathPolicy {
         if natural.range(of: #"\b((in|from|on)\s+)(my\s+)?(documents|docs)(\s+folder)?\b"#, options: .regularExpression) != nil
             || natural.range(of: #"\bmy\s+(documents|docs)(\s+folder)?\b"#, options: .regularExpression) != nil {
             return "~/Documents"
+        }
+
+        return nil
+    }
+
+    private func namedFolderInCommonFolderCandidate(in prompt: String) -> String? {
+        let patterns = [
+            #"(?i)\b(?:in|from|inside|within)\s+(?:the\s+)?([^,\n;]+?)\s+(?:folder|directory)\s+(?:in|on|from)\s+(?:my\s+)?(downloads?|desktop|documents|docs)\b"#,
+            #"(?i)\b(?:folder|directory)\s+(?:called|named)\s+(?:the\s+)?([^,\n;]+?)\s+(?:in|on|from)\s+(?:my\s+)?(downloads?|desktop|documents|docs)\b"#
+        ]
+
+        let range = NSRange(prompt.startIndex..<prompt.endIndex, in: prompt)
+        for pattern in patterns {
+            guard let regex = try? NSRegularExpression(pattern: pattern) else {
+                continue
+            }
+            guard
+                let match = regex.firstMatch(in: prompt, range: range),
+                let folderNameRange = Range(match.range(at: 1), in: prompt),
+                let rootRange = Range(match.range(at: 2), in: prompt)
+            else {
+                continue
+            }
+
+            let folderName = cleanRelativeFolderName(String(prompt[folderNameRange]))
+            guard !folderName.isEmpty else {
+                continue
+            }
+
+            return "\(commonFolderBase(for: String(prompt[rootRange])))/\(folderName)"
         }
 
         return nil
@@ -139,24 +173,35 @@ public struct PathPolicy {
             return nil
         }
 
-        let root = String(prompt[rootRange]).lowercased()
-        let base: String
-        switch root {
-        case "desktop":
-            base = "~/Desktop"
-        case "documents", "docs":
-            base = "~/Documents"
-        default:
-            base = "~/Downloads"
-        }
-
         let subpath = cleanPathToken(String(prompt[subpathRange]))
             .trimmingCharacters(in: CharacterSet(charactersIn: "/"))
         guard !subpath.isEmpty else {
             return nil
         }
 
-        return "\(base)/\(subpath)"
+        return "\(commonFolderBase(for: String(prompt[rootRange])))/\(subpath)"
+    }
+
+    private func commonFolderBase(for token: String) -> String {
+        switch token.lowercased() {
+        case "desktop":
+            return "~/Desktop"
+        case "documents", "docs":
+            return "~/Documents"
+        default:
+            return "~/Downloads"
+        }
+    }
+
+    private func cleanRelativeFolderName(_ raw: String) -> String {
+        var value = cleanPathToken(raw)
+        value = value.replacingOccurrences(
+            of: #"(?i)^the\s+"#,
+            with: "",
+            options: .regularExpression
+        )
+        value = value.trimmingCharacters(in: CharacterSet(charactersIn: "/ "))
+        return value
     }
 
     private func cleanPathToken(_ raw: String) -> String {

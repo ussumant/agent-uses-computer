@@ -109,12 +109,20 @@ final class AgentCoreTests: XCTestCase {
         let context = makeContext(root: root)
 
         XCTAssertEqual(
+            context.pathPolicy.folderCandidate(in: "can you zip the largest 2 files in cua-test folder in desktop?"),
+            "~/Desktop/cua-test"
+        )
+        XCTAssertEqual(
             context.pathPolicy.folderCandidate(in: "can you find the largest 2 files in desktop/cua-test and zip them"),
             "~/Desktop/cua-test"
         )
         XCTAssertEqual(
             context.pathPolicy.folderCandidate(in: "find PDFs over 10MB from my Downloads/videos and zip them"),
             "~/Downloads/videos"
+        )
+        XCTAssertEqual(
+            context.pathPolicy.folderCandidate(in: "zip files in folder called client reports on my documents"),
+            "~/Documents/client reports"
         )
     }
 
