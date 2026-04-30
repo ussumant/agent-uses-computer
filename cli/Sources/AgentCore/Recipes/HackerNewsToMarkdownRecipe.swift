@@ -134,21 +134,37 @@ public struct HackerNewsToMarkdownRecipe: Recipe {
         }
 
         let contents = try String(contentsOf: file, encoding: .utf8)
-        let regex = try NSRegularExpression(pattern: #"\[[^\]]+\]\((https?://[^)]+)\)"#)
-        let range = NSRange(contents.startIndex..<contents.endIndex, in: contents)
-        let matches = regex.matches(in: contents, range: range)
+        let urls = markdownLinkURLs(in: contents)
 
-        guard matches.count == expectedCount else {
-            throw AgentError.verificationFailed("Markdown contains \(matches.count) links, expected \(expectedCount).")
+        guard urls.count == expectedCount else {
+            throw AgentError.verificationFailed("Markdown contains \(urls.count) links, expected \(expectedCount).")
         }
 
-        for match in matches {
-            guard
-                let urlRange = Range(match.range(at: 1), in: contents),
-                URL(string: String(contents[urlRange])) != nil
-            else {
+        for url in urls {
+            guard URL(string: url) != nil else {
                 throw AgentError.verificationFailed("Markdown contains an invalid URL.")
             }
         }
+    }
+
+    private func markdownLinkURLs(in contents: String) -> [String] {
+        contents
+            .split(separator: "\n", omittingEmptySubsequences: false)
+            .compactMap { line -> String? in
+                let value = String(line)
+                guard value.range(of: #"^\d+\. "#, options: .regularExpression) != nil else {
+                    return nil
+                }
+                guard
+                    let linkStart = value.firstIndex(of: "["),
+                    let separator = value.range(of: "](", options: .backwards),
+                    separator.lowerBound > linkStart,
+                    let close = value[separator.upperBound...].lastIndex(of: ")")
+                else {
+                    return nil
+                }
+
+                return String(value[separator.upperBound..<close])
+            }
     }
 }

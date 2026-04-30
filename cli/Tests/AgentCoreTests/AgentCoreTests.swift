@@ -299,6 +299,28 @@ final class AgentCoreTests: XCTestCase {
         XCTAssertEqual(markdown.components(separatedBy: "](").count - 1, 5)
     }
 
+    func testHackerNewsVerifierCountsLinksWithEscapedBracketsInTitle() async throws {
+        let root = try makeTempRoot()
+        let runner = AgentRunner(context: makeContext(
+            root: root,
+            hackerNewsClient: FixtureHackerNewsClient(titles: [
+                "How Mark Klein told the EFF about Room 641A [book excerpt]",
+                "Shai-Hulud Themed Malware Found in PyTorch Lightning",
+                "Belgium stops decommissioning nuclear power plants",
+                "I built a Game Boy emulator in F#",
+                "CopyFail Was Not Disclosed to Distros"
+            ])
+        ))
+
+        let task = try await runner.prepare(prompt: "Open Hacker News, grab the top 5 headlines, save to a Markdown file")
+        let events = await collect(runner.run(task: task))
+
+        XCTAssertTrue(events.contains { $0.kind == .verificationPassed })
+        let markdown = try String(contentsOf: XCTUnwrap(task.outputPaths.first), encoding: .utf8)
+        XCTAssertTrue(markdown.contains(#"\[book excerpt\]"#))
+        XCTAssertEqual(markdown.components(separatedBy: "](").count - 1, 5)
+    }
+
     func testHackerNewsDefaultsToMarkdownForVagueDigestPrompt() async throws {
         let root = try makeTempRoot()
         let runner = AgentRunner(context: makeContext(root: root))
@@ -1524,13 +1546,14 @@ final class AgentCoreTests: XCTestCase {
         understandingConnector: any UnderstandingConnector = VisionOnlyUnderstandingConnector(),
         permissionChecker: any MacPermissionChecker = FakeMacPermissionChecker(),
         screenCapturePermissionProbe: any ScreenCapturePermissionProbe = FakeScreenCapturePermissionProbe(),
+        hackerNewsClient: any HackerNewsClient = FixtureHackerNewsClient(),
         allowedReadRoots: [URL] = []
     ) -> AgentContext {
         AgentContext(
             workspaceRoot: root.appendingPathComponent("workspace", isDirectory: true),
             outputRoot: root.appendingPathComponent("Outputs", isDirectory: true),
             docConverter: docConverter,
-            hackerNewsClient: FixtureHackerNewsClient(),
+            hackerNewsClient: hackerNewsClient,
             urlPresenter: NoopURLPresenter(),
             spotifyCatalogResolver: spotifyCatalogResolver,
             spotifyAppClient: spotifyAppClient,
@@ -1725,11 +1748,13 @@ private struct FakeScreenCapturePermissionProbe: ScreenCapturePermissionProbe {
 }
 
 private struct FixtureHackerNewsClient: HackerNewsClient {
+    var titles: [String] = []
+
     func topHeadlines(limit: Int) async throws -> [HNHeadline] {
         (1...limit).map {
             HNHeadline(
                 id: $0,
-                title: "Fixture headline \($0)",
+                title: titles.indices.contains($0 - 1) ? titles[$0 - 1] : "Fixture headline \($0)",
                 url: URL(string: "https://example.com/story-\($0)")!
             )
         }
