@@ -17,6 +17,14 @@ struct AgentUsesComputerApp: App {
                 .frame(width: 460, height: 680)
         }
         .defaultSize(width: 460, height: 680)
+        .commands {
+            CommandGroup(replacing: .appTermination) {
+                Button("Quit Agent Uses Computer") {
+                    NSApp.terminate(nil)
+                }
+                .keyboardShortcut("q")
+            }
+        }
     }
 }
 

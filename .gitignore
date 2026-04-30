@@ -23,6 +23,7 @@ xcuserdata/
 workspace/
 app/prototype/
 .superdesign/
+.worktrees/
 
 # Editor
 .vscode/

@@ -10,19 +10,30 @@ enum ProcessRunner {
     static func run(
         _ executablePath: String,
         arguments: [String],
-        currentDirectory: URL? = nil
+        currentDirectory: URL? = nil,
+        environment: [String: String]? = nil,
+        standardInput: String? = nil
     ) throws -> ProcessResult {
         let process = Process()
         process.executableURL = URL(fileURLWithPath: executablePath)
         process.arguments = arguments
         process.currentDirectoryURL = currentDirectory
+        process.environment = environment
 
         let stdout = Pipe()
         let stderr = Pipe()
         process.standardOutput = stdout
         process.standardError = stderr
+        let stdin = standardInput.map { _ in Pipe() }
+        if let stdin {
+            process.standardInput = stdin
+        }
 
         try process.run()
+        if let standardInput, let stdin {
+            stdin.fileHandleForWriting.write(Data(standardInput.utf8))
+            try? stdin.fileHandleForWriting.close()
+        }
         process.waitUntilExit()
 
         let outputData = stdout.fileHandleForReading.readDataToEndOfFile()

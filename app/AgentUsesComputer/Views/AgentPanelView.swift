@@ -1,13 +1,20 @@
+import AppKit
 import SwiftUI
 
 struct AgentPanelView: View {
     @ObservedObject var model: AgentPanelModel
     let openDetachedWindow: (() -> Void)?
+    let quitAction: () -> Void
     @FocusState private var promptFocused: Bool
 
-    init(model: AgentPanelModel, openDetachedWindow: (() -> Void)? = nil) {
+    init(
+        model: AgentPanelModel,
+        openDetachedWindow: (() -> Void)? = nil,
+        quitAction: @escaping () -> Void = { NSApp.terminate(nil) }
+    ) {
         self.model = model
         self.openDetachedWindow = openDetachedWindow
+        self.quitAction = quitAction
     }
 
     var body: some View {
@@ -17,7 +24,7 @@ struct AgentPanelView: View {
                 promptField
 
                 if model.isPreparing {
-                    ProgressView("Preparing dry run...")
+                    ProgressView("Understanding, checking safety, and preparing to run...")
                         .controlSize(.small)
                 }
 
@@ -25,58 +32,112 @@ struct AgentPanelView: View {
                     StatusBanner(message: errorMessage)
                 }
 
-                if !model.hasDismissedSetup {
-                    SetupPermissionsView(
-                        report: model.doctorReport,
-                        isRunningDoctor: model.isRunningDoctor,
-                        isDemoMode: model.isDemoMode,
-                        runDoctor: model.runDoctor,
-                        createDemoData: model.createDemoData,
-                        openOutputs: model.openOutputsFolder,
+                if model.needsAccessibilityRepair {
+                    PermissionRepairCard(
+                        nudge: model.permissionNudgeMessage,
+                        requestAccessibility: model.requestAccessibilityPermission,
                         openAccessibilitySettings: model.openAccessibilitySettings,
+                        openAutomationSettings: model.openAutomationSettings,
+                        rerunDoctor: model.runDoctor
+                    )
+                }
+
+                if model.isShowingSettings {
+                    SettingsPanelView(
+                        report: model.doctorReport,
+                        permissionFlows: model.orderedPermissionFlows,
+                        permissionNudge: model.permissionNudgeMessage,
+                        isRunningDoctor: model.isRunningDoctor,
+                        allowedReadRoots: model.allowedReadRoots,
+                        outputRoot: model.outputRoot,
+                        workspaceRoot: model.workspaceRoot,
+                        docConverterDescription: model.docConverterDescription,
+                        understandingModeDescription: model.understandingModeDescription,
+                        runDoctor: model.runDoctor,
+                        requestAccessibilityPermission: model.requestAccessibilityPermission,
+                        openAccessibilitySettings: model.openAccessibilitySettings,
+                        requestScreenRecordingPermission: model.requestScreenRecordingPermission,
                         openScreenRecordingSettings: model.openScreenRecordingSettings,
                         openAutomationSettings: model.openAutomationSettings,
                         openFilesAndFoldersSettings: model.openFilesAndFoldersSettings,
-                        dismiss: model.dismissSetup
+                        openOutputs: model.openOutputsFolder,
+                        openWorkspace: model.openWorkspaceFolder,
+                        addAllowedReadFolder: model.addAllowedReadFolder,
+                        removeAllowedReadFolder: model.removeAllowedReadFolder,
+                        resetAllowedReadFolders: model.resetAllowedReadFolders,
+                        copyPermissionDiagnostics: model.copyPermissionDiagnostics
                     )
-                } else if let doctorReport = model.doctorReport {
-                    DoctorReportView(report: doctorReport)
-                }
+                } else {
+                    if !model.hasDismissedSetup {
+                        SetupPermissionsView(
+                            report: model.doctorReport,
+                            permissionFlows: model.orderedPermissionFlows,
+                            permissionNudge: model.permissionNudgeMessage,
+                            isRunningDoctor: model.isRunningDoctor,
+                            isDemoMode: model.isDemoMode,
+                            runDoctor: model.runDoctor,
+                            createDemoData: model.createDemoData,
+                            openOutputs: model.openOutputsFolder,
+                            requestAccessibilityPermission: model.requestAccessibilityPermission,
+                            openAccessibilitySettings: model.openAccessibilitySettings,
+                            requestScreenRecordingPermission: model.requestScreenRecordingPermission,
+                            openScreenRecordingSettings: model.openScreenRecordingSettings,
+                            openAutomationSettings: model.openAutomationSettings,
+                            openFilesAndFoldersSettings: model.openFilesAndFoldersSettings,
+                            skipOptionalPermissions: model.skipOptionalPermissions,
+                            dismiss: model.dismissSetup
+                        )
+                    } else if let doctorReport = model.doctorReport {
+                        DoctorReportView(
+                            report: doctorReport,
+                            permissionFlows: model.orderedPermissionFlows,
+                            permissionNudge: model.permissionNudgeMessage,
+                            isRunningDoctor: model.isRunningDoctor,
+                            runDoctor: model.runDoctor,
+                            requestAccessibilityPermission: model.requestAccessibilityPermission,
+                            openAccessibilitySettings: model.openAccessibilitySettings,
+                            requestScreenRecordingPermission: model.requestScreenRecordingPermission,
+                            openScreenRecordingSettings: model.openScreenRecordingSettings,
+                            openAutomationSettings: model.openAutomationSettings
+                        )
+                    }
 
-                if let demoDataSet = model.demoDataSet {
-                    DemoDataView(dataSet: demoDataSet, usePrompt: model.usePrompt)
-                }
+                    if let demoDataSet = model.demoDataSet {
+                        DemoDataView(dataSet: demoDataSet, usePrompt: model.usePrompt)
+                    }
 
-                if let preparedTask = model.preparedTask {
-                    IntentPlanCard(
-                        task: preparedTask,
-                        runAction: runPreparedTask,
-                        clarifyAction: model.applyClarification,
-                        canRun: model.canRun
-                    )
-                }
+                    if let preparedTask = model.preparedTask {
+                        IntentPlanCard(
+                            task: preparedTask,
+                            runAction: runPreparedTask,
+                            clarifyAction: model.applyClarification,
+                            canRun: model.canRun
+                        )
+                    }
 
-                if let preparedTask = model.preparedTask, !model.events.isEmpty {
-                    EventTimelineView(task: preparedTask, events: model.events)
-                }
+                    if let preparedTask = model.preparedTask, !model.events.isEmpty {
+                        EventTimelineView(task: preparedTask, events: model.events)
+                    }
 
-                if let extractionPreview = model.extractionPreview {
-                    ExtractionPreviewCard(
-                        preview: extractionPreview,
-                        saveAction: model.saveExtractionPreview,
-                        reveal: model.reveal,
-                        canSave: !model.isRunning
-                    )
-                }
+                    if let extractionPreview = model.extractionPreview {
+                        ExtractionPreviewCard(
+                            preview: extractionPreview,
+                            saveAction: model.saveExtractionPreview,
+                            retryAction: model.retryVisualExtractionCapture,
+                            reveal: model.reveal,
+                            canSave: model.canSaveExtractionPreview
+                        )
+                    }
 
-                if let runSummary = model.runSummary {
-                    TruthCardView(summary: runSummary, reveal: model.reveal)
-                } else if !model.completedArtifacts.isEmpty {
-                    ArtifactListView(artifacts: model.completedArtifacts, reveal: model.reveal)
-                }
+                    if let runSummary = model.runSummary {
+                        TruthCardView(summary: runSummary, reveal: model.reveal)
+                    } else if !model.completedArtifacts.isEmpty {
+                        ArtifactListView(artifacts: model.completedArtifacts, reveal: model.reveal)
+                    }
 
-                if !model.runHistory.isEmpty {
-                    RunHistoryView(history: model.runHistory, reveal: model.reveal)
+                    if !model.runHistory.isEmpty {
+                        RunHistoryView(history: model.runHistory, reveal: model.reveal)
+                    }
                 }
 
                 footer
@@ -87,6 +148,9 @@ struct AgentPanelView: View {
         .onAppear {
             promptFocused = true
             model.runFirstLaunchDoctorIfNeeded()
+        }
+        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
+            model.recheckPermissionsAfterFocus()
         }
     }
 
@@ -105,7 +169,7 @@ struct AgentPanelView: View {
                             .background(.blue.opacity(0.12), in: Capsule())
                     }
                 }
-                Text("Prepare, confirm, execute, verify.")
+                Text("Ask, act, verify, show proof.")
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }
@@ -118,6 +182,12 @@ struct AgentPanelView: View {
             .buttonStyle(.borderless)
             .help("Reset")
 
+            Button(action: model.toggleSettings) {
+                Image(systemName: model.isShowingSettings ? "gearshape.fill" : "gearshape")
+            }
+            .buttonStyle(.borderless)
+            .help("Settings")
+
             if let openDetachedWindow {
                 Button(action: openDetachedWindow) {
                     Image(systemName: "macwindow")
@@ -125,6 +195,12 @@ struct AgentPanelView: View {
                 .buttonStyle(.borderless)
                 .help("Open persistent window")
             }
+
+            Button(action: quitAction) {
+                Image(systemName: "power")
+            }
+            .buttonStyle(.borderless)
+            .help("Quit Agent Uses Computer")
         }
     }
 
@@ -133,18 +209,23 @@ struct AgentPanelView: View {
         model.runPreparedTask()
     }
 
+    private func submitPrompt() {
+        openDetachedWindow?()
+        model.submitPrompt()
+    }
+
     private var promptField: some View {
         HStack(spacing: 8) {
             TextField("Find the 3 largest files in ~/Downloads and zip them", text: $model.prompt)
                 .textFieldStyle(.roundedBorder)
                 .focused($promptFocused)
-                .onSubmit(model.prepare)
+                .onSubmit(submitPrompt)
 
-            Button(action: model.prepare) {
-                Image(systemName: "checklist")
+            Button(action: submitPrompt) {
+                Image(systemName: "play.fill")
             }
-            .disabled(!model.canPrepare)
-            .help("Prepare dry run")
+            .disabled(!model.canSubmit)
+            .help("Run. The app prepares and checks safety in the background.")
         }
     }
 
@@ -166,6 +247,11 @@ struct AgentPanelView: View {
             }
             .buttonStyle(.borderless)
 
+            Button(action: model.toggleSettings) {
+                Label("Settings", systemImage: "gearshape")
+            }
+            .buttonStyle(.borderless)
+
             Spacer()
 
             if model.isRunning || model.isRunningDoctor {
@@ -176,17 +262,398 @@ struct AgentPanelView: View {
     }
 }
 
+private struct PermissionRepairCard: View {
+    let nudge: String?
+    let requestAccessibility: () -> Void
+    let openAccessibilitySettings: () -> Void
+    let openAutomationSettings: () -> Void
+    let rerunDoctor: () -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Label("Permission needed for Spotify search", systemImage: "hand.raised.fill")
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(.orange)
+
+            Text("Spotify can be opened with AppleScript, but searching by typing into the app requires Computer Use permission through macOS Accessibility. Click Enable Computer Use, approve the prompt, then re-check when you return.")
+                .font(.caption)
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+
+            if let nudge {
+                Text(nudge)
+                    .font(.caption2.weight(.medium))
+                    .foregroundStyle(.orange)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+
+            LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], alignment: .leading, spacing: 8) {
+                Button(action: requestAccessibility) {
+                    Label("Enable Computer Use", systemImage: "cursorarrow.click")
+                }
+                Button(action: openAccessibilitySettings) {
+                    Label("Accessibility", systemImage: "figure.walk")
+                }
+                Button(action: openAutomationSettings) {
+                    Label("Automation", systemImage: "applescript")
+                }
+                Button(action: rerunDoctor) {
+                    Label("Recheck", systemImage: "arrow.clockwise")
+                }
+            }
+            .controlSize(.small)
+        }
+        .padding(12)
+        .background(.orange.opacity(0.08), in: RoundedRectangle(cornerRadius: 8))
+        .overlay {
+            RoundedRectangle(cornerRadius: 8)
+                .stroke(.orange.opacity(0.24))
+        }
+    }
+}
+
+private struct PermissionFlowListView: View {
+    let flows: [PermissionFlowItem]
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            ForEach(flows) { flow in
+                HStack(alignment: .top, spacing: 9) {
+                    Image(systemName: symbol(for: flow.state, fallback: flow.systemImage))
+                        .foregroundStyle(color(for: flow.state))
+                        .frame(width: 18)
+                    VStack(alignment: .leading, spacing: 3) {
+                        HStack(spacing: 6) {
+                            Text(flow.title)
+                                .font(.caption.weight(.semibold))
+                            Text(flow.state.rawValue.camelSplit.capitalized)
+                                .font(.caption2.weight(.semibold))
+                                .foregroundStyle(color(for: flow.state))
+                                .padding(.horizontal, 6)
+                                .padding(.vertical, 2)
+                                .background(color(for: flow.state).opacity(0.12), in: Capsule())
+                            if flow.isOptional {
+                                Text("Optional")
+                                    .font(.caption2)
+                                    .foregroundStyle(.secondary)
+                            }
+                        }
+                        Text(flow.detail)
+                            .font(.caption2)
+                            .foregroundStyle(.secondary)
+                            .fixedSize(horizontal: false, vertical: true)
+                            .textSelection(.enabled)
+                    }
+                }
+            }
+        }
+    }
+
+    private func symbol(for state: PermissionFlowState, fallback: String) -> String {
+        switch state {
+        case .checking:
+            "circle.dashed"
+        case .ready:
+            fallback
+        case .requesting:
+            "arrow.up.forward.app"
+        case .waiting:
+            "hourglass"
+        case .nudging:
+            "exclamationmark.triangle.fill"
+        case .granted:
+            "checkmark.circle.fill"
+        case .failed:
+            "xmark.octagon.fill"
+        case .optionalSkipped:
+            "minus.circle"
+        }
+    }
+
+    private func color(for state: PermissionFlowState) -> Color {
+        switch state {
+        case .checking, .requesting, .waiting:
+            .blue
+        case .ready, .nudging:
+            .orange
+        case .granted:
+            .green
+        case .failed:
+            .red
+        case .optionalSkipped:
+            .secondary
+        }
+    }
+}
+
+private struct SettingsPanelView: View {
+    let report: DoctorReport?
+    let permissionFlows: [PermissionFlowItem]
+    let permissionNudge: String?
+    let isRunningDoctor: Bool
+    let allowedReadRoots: [URL]
+    let outputRoot: URL
+    let workspaceRoot: URL
+    let docConverterDescription: String
+    let understandingModeDescription: String
+    let runDoctor: () -> Void
+    let requestAccessibilityPermission: () -> Void
+    let openAccessibilitySettings: () -> Void
+    let requestScreenRecordingPermission: () -> Void
+    let openScreenRecordingSettings: () -> Void
+    let openAutomationSettings: () -> Void
+    let openFilesAndFoldersSettings: () -> Void
+    let openOutputs: () -> Void
+    let openWorkspace: () -> Void
+    let addAllowedReadFolder: () -> Void
+    let removeAllowedReadFolder: (URL) -> Void
+    let resetAllowedReadFolders: () -> Void
+    let copyPermissionDiagnostics: () -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            HStack {
+                Label("Settings", systemImage: "gearshape")
+                    .font(.headline)
+                Spacer()
+                Button(action: runDoctor) {
+                    Label(isRunningDoctor ? "Checking" : "Recheck", systemImage: "arrow.clockwise")
+                }
+                .disabled(isRunningDoctor)
+                .controlSize(.small)
+            }
+
+            SettingsSection(title: "Permissions", systemImage: "lock.shield") {
+                PermissionFlowListView(flows: permissionFlows)
+
+                if let permissionNudge {
+                    Text(permissionNudge)
+                        .font(.caption2.weight(.medium))
+                        .foregroundStyle(.orange)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+
+                if let report {
+                    Label(report.summary, systemImage: report.hasFailures ? "exclamationmark.triangle.fill" : "checkmark.circle.fill")
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(report.hasFailures ? .orange : report.hasWarnings ? .orange : .green)
+
+                    ForEach(priorityPermissionChecks(in: report)) { check in
+                        HStack(alignment: .top, spacing: 8) {
+                            Image(systemName: symbol(for: check.status))
+                                .foregroundStyle(color(for: check.status))
+                                .frame(width: 16)
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(check.name)
+                                    .font(.caption.weight(.semibold))
+                                Text(check.message)
+                                    .font(.caption2)
+                                    .foregroundStyle(.secondary)
+                                    .fixedSize(horizontal: false, vertical: true)
+                                    .textSelection(.enabled)
+                            }
+                        }
+                    }
+                } else {
+                    HStack(spacing: 8) {
+                        ProgressView()
+                            .controlSize(.small)
+                        Text("Run Doctor to check current permission state.")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    }
+                }
+
+                LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], alignment: .leading, spacing: 7) {
+                    Button("Enable Computer Use") { requestAccessibilityPermission() }
+                    Button("Accessibility") { openAccessibilitySettings() }
+                    Button("Automation") { openAutomationSettings() }
+                    Button("Enable Screen Recording") { requestScreenRecordingPermission() }
+                    Button("Screen Recording") { openScreenRecordingSettings() }
+                    Button("Files/Folders") { openFilesAndFoldersSettings() }
+                    Button("Run Doctor") { runDoctor() }
+                        .disabled(isRunningDoctor)
+                    Button("Copy Diagnostics") { copyPermissionDiagnostics() }
+                }
+                .font(.caption)
+                .buttonStyle(.borderless)
+            }
+
+            SettingsSection(title: "Safety Whitelist", systemImage: "checklist.checked") {
+                Text("Readable input folders for file workflows. The agent still writes only to managed Outputs or task workspaces.")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+
+                VStack(alignment: .leading, spacing: 6) {
+                    ForEach(allowedReadRoots, id: \.path) { root in
+                        HStack(alignment: .center, spacing: 8) {
+                            Image(systemName: "folder")
+                                .foregroundStyle(.secondary)
+                            Text(displayPath(root))
+                                .font(.caption)
+                                .lineLimit(2)
+                                .textSelection(.enabled)
+                            Spacer()
+                            Button(action: { removeAllowedReadFolder(root) }) {
+                                Image(systemName: "minus.circle")
+                            }
+                            .buttonStyle(.borderless)
+                            .help("Remove from allowed input folders")
+                        }
+                        .padding(7)
+                        .background(.black.opacity(0.04), in: RoundedRectangle(cornerRadius: 6))
+                    }
+                }
+
+                HStack(spacing: 8) {
+                    Button(action: addAllowedReadFolder) {
+                        Label("Add Folder", systemImage: "plus")
+                    }
+                    Button(action: resetAllowedReadFolders) {
+                        Label("Defaults", systemImage: "arrow.counterclockwise")
+                    }
+                    Spacer()
+                }
+                .controlSize(.small)
+            }
+
+            SettingsSection(title: "Managed Storage", systemImage: "externaldrive") {
+                StoragePathRow(title: "Outputs", url: outputRoot, open: openOutputs)
+                StoragePathRow(title: "Workspace", url: workspaceRoot, open: openWorkspace)
+            }
+
+            SettingsSection(title: "Connectors", systemImage: "point.3.connected.trianglepath.dotted") {
+                SettingsInfoRow(title: "DOCX converter", value: docConverterDescription)
+                SettingsInfoRow(title: "Screenshot understanding", value: understandingModeDescription)
+            }
+        }
+    }
+
+    private func priorityPermissionChecks(in report: DoctorReport) -> [DoctorCheck] {
+        let ids = [
+            "output-folder",
+            "readable-whitelist",
+            "apple-events",
+            "spotify-ui-automation",
+            "screen-recording",
+            "vision-ocr",
+            "understanding-mode"
+        ]
+        return ids.compactMap { id in
+            report.checks.first { $0.id == id }
+        }
+    }
+
+    private func displayPath(_ url: URL) -> String {
+        let home = FileManager.default.homeDirectoryForCurrentUser.standardizedFileURL.path
+        let path = url.standardizedFileURL.path
+        if path == home {
+            return "~"
+        }
+        if path.hasPrefix(home + "/") {
+            return "~/" + String(path.dropFirst(home.count + 1))
+        }
+        return path
+    }
+
+    private func symbol(for status: DoctorCheckStatus) -> String {
+        switch status {
+        case .passed:
+            "checkmark.circle.fill"
+        case .warning:
+            "exclamationmark.triangle.fill"
+        case .failed:
+            "xmark.octagon.fill"
+        }
+    }
+
+    private func color(for status: DoctorCheckStatus) -> Color {
+        switch status {
+        case .passed:
+            .green
+        case .warning:
+            .orange
+        case .failed:
+            .red
+        }
+    }
+}
+
+private struct SettingsSection<Content: View>: View {
+    let title: String
+    let systemImage: String
+    @ViewBuilder let content: Content
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 9) {
+            Label(title, systemImage: systemImage)
+                .font(.subheadline.weight(.semibold))
+            content
+        }
+        .padding(12)
+        .background(.thinMaterial, in: RoundedRectangle(cornerRadius: 8))
+    }
+}
+
+private struct StoragePathRow: View {
+    let title: String
+    let url: URL
+    let open: () -> Void
+
+    var body: some View {
+        HStack(alignment: .center, spacing: 8) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(title)
+                    .font(.caption.weight(.semibold))
+                Text(url.path)
+                    .font(.caption2)
+                    .foregroundStyle(.secondary)
+                    .lineLimit(2)
+                    .textSelection(.enabled)
+            }
+            Spacer()
+            Button(action: open) {
+                Label("Open", systemImage: "arrow.up.forward.square")
+            }
+            .buttonStyle(.borderless)
+        }
+    }
+}
+
+private struct SettingsInfoRow: View {
+    let title: String
+    let value: String
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(title)
+                .font(.caption.weight(.semibold))
+            Text(value)
+                .font(.caption2)
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+                .textSelection(.enabled)
+        }
+    }
+}
+
 private struct SetupPermissionsView: View {
     let report: DoctorReport?
+    let permissionFlows: [PermissionFlowItem]
+    let permissionNudge: String?
     let isRunningDoctor: Bool
     let isDemoMode: Bool
     let runDoctor: () -> Void
     let createDemoData: () -> Void
     let openOutputs: () -> Void
+    let requestAccessibilityPermission: () -> Void
     let openAccessibilitySettings: () -> Void
+    let requestScreenRecordingPermission: () -> Void
     let openScreenRecordingSettings: () -> Void
     let openAutomationSettings: () -> Void
     let openFilesAndFoldersSettings: () -> Void
+    let skipOptionalPermissions: () -> Void
     let dismiss: () -> Void
 
     var body: some View {
@@ -217,14 +684,25 @@ private struct SetupPermissionsView: View {
                 }
             }
 
+            PermissionFlowListView(flows: permissionFlows)
+
+            if let permissionNudge {
+                Text(permissionNudge)
+                    .font(.caption2.weight(.medium))
+                    .foregroundStyle(.orange)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+
             VStack(alignment: .leading, spacing: 6) {
                 Text("Permission shortcuts")
                     .font(.caption.weight(.semibold))
                     .foregroundStyle(.secondary)
                 LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], alignment: .leading, spacing: 6) {
+                    Button("Enable Computer Use") { requestAccessibilityPermission() }
                     Button("Files") { openFilesAndFoldersSettings() }
                     Button("Automation") { openAutomationSettings() }
                     Button("Accessibility") { openAccessibilitySettings() }
+                    Button("Enable Screen Recording") { requestScreenRecordingPermission() }
                     Button("Screen Recording") { openScreenRecordingSettings() }
                 }
                 .font(.caption)
@@ -246,6 +724,10 @@ private struct SetupPermissionsView: View {
                 }
 
                 Spacer()
+
+                Button(action: skipOptionalPermissions) {
+                    Label("Skip Optional", systemImage: "minus.circle")
+                }
 
                 Button(action: dismiss) {
                     Label("Continue", systemImage: "checkmark")
@@ -341,6 +823,7 @@ private struct IntentPlanCard: View {
                     Label("Run", systemImage: "play.fill")
                 }
                 .disabled(!canRun)
+                .help("Run this prepared plan")
             }
 
             if let intent = task.intentAnalysis {
@@ -657,6 +1140,7 @@ private struct ArtifactListView: View {
 private struct ExtractionPreviewCard: View {
     let preview: ExtractionPreview
     let saveAction: () -> Void
+    let retryAction: () -> Void
     let reveal: (URL) -> Void
     let canSave: Bool
 
@@ -673,13 +1157,60 @@ private struct ExtractionPreviewCard: View {
                     .padding(.vertical, 3)
                     .background((preview.rows.count < preview.requestedCount ? Color.orange : Color.green).opacity(0.12), in: Capsule())
                 Button(action: saveAction) {
-                    Label("Save CSV", systemImage: "square.and.arrow.down")
+                    Label(preview.saveRecommendation == .needsReview ? "Save Anyway" : "Save CSV", systemImage: "square.and.arrow.down")
                 }
                 .disabled(!canSave || preview.rows.isEmpty)
             }
 
+            if let understanding = preview.understandingResult {
+                VStack(alignment: .leading, spacing: 7) {
+                    HStack(spacing: 8) {
+                        Label(saveLabel(for: understanding.saveRecommendation), systemImage: saveSymbol(for: understanding.saveRecommendation))
+                            .font(.caption.weight(.semibold))
+                            .foregroundStyle(saveColor(for: understanding.saveRecommendation))
+                        Spacer()
+                        Text("OCR \(Int(understanding.ocrConfidence * 100))%")
+                            .font(.caption2.weight(.medium))
+                            .foregroundStyle(.secondary)
+                        Text("Meaning \(Int(understanding.semanticConfidence * 100))%")
+                            .font(.caption2.weight(.medium))
+                            .foregroundStyle(understanding.semanticConfidence < 0.70 ? .orange : .secondary)
+                    }
+
+                    if let retry = understanding.recommendedRetryAction, !retry.isEmpty {
+                        Text(retry)
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+
+                    if !understanding.rejectedOCR.isEmpty {
+                        SummarySection(title: "Rejected OCR", items: Array(understanding.rejectedOCR.prefix(4)))
+                    }
+                }
+                .padding(10)
+                .background(saveColor(for: understanding.saveRecommendation).opacity(0.08), in: RoundedRectangle(cornerRadius: 7))
+            }
+
             if !preview.warnings.isEmpty {
                 SummarySection(title: "Warnings", items: preview.warnings)
+            }
+
+            if preview.saveRecommendation != .safeToSave {
+                HStack(spacing: 8) {
+                    Button(action: retryAction) {
+                        Label("Retry Capture", systemImage: "arrow.clockwise")
+                    }
+                    Button(action: retryAction) {
+                        Label("Retry After Scroll", systemImage: "arrow.up.and.down")
+                    }
+                    Button(action: {}) {
+                        Label("Select Region", systemImage: "selection.pin.in.out")
+                    }
+                    .disabled(true)
+                    .help("Manual region selection is reserved for the next UI pass.")
+                }
+                .controlSize(.small)
             }
 
             VStack(alignment: .leading, spacing: 6) {
@@ -740,6 +1271,39 @@ private struct ExtractionPreviewCard: View {
         .overlay {
             RoundedRectangle(cornerRadius: 8)
                 .stroke(.blue.opacity(0.18))
+        }
+    }
+
+    private func saveLabel(for recommendation: VisualSaveRecommendation) -> String {
+        switch recommendation {
+        case .safeToSave:
+            "Looks like liked songs"
+        case .needsReview:
+            "Needs review"
+        case .blocked:
+            "Blocked"
+        }
+    }
+
+    private func saveSymbol(for recommendation: VisualSaveRecommendation) -> String {
+        switch recommendation {
+        case .safeToSave:
+            "checkmark.seal.fill"
+        case .needsReview:
+            "exclamationmark.triangle.fill"
+        case .blocked:
+            "xmark.octagon.fill"
+        }
+    }
+
+    private func saveColor(for recommendation: VisualSaveRecommendation) -> Color {
+        switch recommendation {
+        case .safeToSave:
+            .green
+        case .needsReview:
+            .orange
+        case .blocked:
+            .red
         }
     }
 }
@@ -840,6 +1404,15 @@ private struct TruthCardView: View {
 
 private struct DoctorReportView: View {
     let report: DoctorReport
+    let permissionFlows: [PermissionFlowItem]
+    let permissionNudge: String?
+    let isRunningDoctor: Bool
+    let runDoctor: () -> Void
+    let requestAccessibilityPermission: () -> Void
+    let openAccessibilitySettings: () -> Void
+    let requestScreenRecordingPermission: () -> Void
+    let openScreenRecordingSettings: () -> Void
+    let openAutomationSettings: () -> Void
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
@@ -848,6 +1421,15 @@ private struct DoctorReportView: View {
                     .font(.subheadline.weight(.semibold))
                     .foregroundStyle(report.hasFailures ? .orange : .green)
                 Spacer()
+            }
+
+            PermissionFlowListView(flows: permissionFlows)
+
+            if let permissionNudge {
+                Text(permissionNudge)
+                    .font(.caption2.weight(.medium))
+                    .foregroundStyle(.orange)
+                    .fixedSize(horizontal: false, vertical: true)
             }
 
             ForEach(report.checks) { check in
@@ -864,6 +1446,32 @@ private struct DoctorReportView: View {
                             .textSelection(.enabled)
                     }
                 }
+            }
+
+            if report.hasWarnings || report.hasFailures {
+                LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], alignment: .leading, spacing: 6) {
+                    Button(action: requestAccessibilityPermission) {
+                        Label("Enable Computer Use", systemImage: "cursorarrow.click")
+                    }
+                    Button(action: openAccessibilitySettings) {
+                        Label("Accessibility", systemImage: "figure.walk")
+                    }
+                    Button(action: requestScreenRecordingPermission) {
+                        Label("Enable Screen", systemImage: "rectangle.on.rectangle")
+                    }
+                    Button(action: openScreenRecordingSettings) {
+                        Label("Screen Settings", systemImage: "gearshape")
+                    }
+                    Button(action: openAutomationSettings) {
+                        Label("Automation", systemImage: "applescript")
+                    }
+                    Button(action: runDoctor) {
+                        Label("Recheck", systemImage: "arrow.clockwise")
+                    }
+                    .disabled(isRunningDoctor)
+                }
+                .font(.caption)
+                .buttonStyle(.borderless)
             }
         }
         .padding(12)
@@ -890,6 +1498,16 @@ private struct DoctorReportView: View {
         case .failed:
             .red
         }
+    }
+}
+
+private extension String {
+    var camelSplit: String {
+        replacingOccurrences(
+            of: #"([a-z])([A-Z])"#,
+            with: "$1 $2",
+            options: .regularExpression
+        )
     }
 }
 

@@ -1,6 +1,8 @@
 import Foundation
 #if os(macOS)
 import CoreGraphics
+import ImageIO
+import UniformTypeIdentifiers
 import Vision
 #endif
 
@@ -137,20 +139,40 @@ public struct LiveScreenCaptureClient: ScreenCaptureClient {
     public init() {}
 
     public func capture(window: MacWindowInfo, to outputURL: URL) throws -> URL {
+        #if os(macOS)
         try FileManager.default.createDirectory(
             at: outputURL.deletingLastPathComponent(),
             withIntermediateDirectories: true
         )
 
-        let result = try ProcessRunner.run(
-            "/usr/sbin/screencapture",
-            arguments: ["-x", "-l", String(window.windowID), outputURL.path]
-        )
-        guard result.terminationStatus == 0 else {
-            let detail = result.standardError.isEmpty ? result.standardOutput : result.standardError
+        if !CGPreflightScreenCaptureAccess() {
+            _ = CGRequestScreenCaptureAccess()
+        }
+
+        guard let image = CGWindowListCreateImage(
+            .null,
+            [.optionIncludingWindow],
+            CGWindowID(window.windowID),
+            [.boundsIgnoreFraming, .bestResolution]
+        ) else {
             throw AgentError.executionFailed(
-                "Could not capture the Spotify window. Allow Screen Recording permission for this app, then try again. Details: \(detail)"
+                "Could not capture the Spotify window. Click Enable Screen Recording, allow Agent Uses Computer or Xcode in System Settings > Privacy & Security > Screen Recording, then quit and relaunch the app."
             )
+        }
+
+        let destinationURL = outputURL as CFURL
+        guard let destination = CGImageDestinationCreateWithURL(
+            destinationURL,
+            UTType.png.identifier as CFString,
+            1,
+            nil
+        ) else {
+            throw AgentError.executionFailed("Could not create screenshot writer for \(outputURL.path).")
+        }
+
+        CGImageDestinationAddImage(destination, image, nil)
+        guard CGImageDestinationFinalize(destination) else {
+            throw AgentError.executionFailed("Could not write screenshot to \(outputURL.path).")
         }
 
         guard FileManager.default.fileExists(atPath: outputURL.path) else {
@@ -158,6 +180,9 @@ public struct LiveScreenCaptureClient: ScreenCaptureClient {
         }
 
         return outputURL
+        #else
+        throw AgentError.executionFailed("Window capture is available on macOS only.")
+        #endif
     }
 }
 
@@ -331,7 +356,14 @@ public struct VisualRowParser {
             "your library",
             "home",
             "premium",
-            "install app"
+            "install app",
+            "what do you want to play?",
+            "what do you want to play",
+            "create",
+            "playlists",
+            "recents",
+            "running",
+            "new run"
         ]
         if blockedExact.contains(normalized) {
             return true
@@ -339,7 +371,17 @@ public struct VisualRowParser {
         if normalized.range(of: #"^\d+$"#, options: .regularExpression) != nil {
             return true
         }
+        if normalized.range(of: #"^\$ ?\d+"#, options: .regularExpression) != nil {
+            return true
+        }
         if normalized.hasPrefix("spotify") {
+            return true
+        }
+        if normalized.contains("by you")
+            || normalized.contains("by spotify")
+            || normalized.contains("playlist")
+            || normalized.contains("songs")
+            || normalized.contains("switch to video") {
             return true
         }
         return false

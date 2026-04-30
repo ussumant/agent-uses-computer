@@ -356,6 +356,18 @@ public final class PlanningPipeline {
         }
 
         guard context.spotifyCatalogResolver.isConfigured else {
+            guard context.permissionChecker.accessibilityTrusted else {
+                return mediaClarificationTask(
+                    prompt: prompt,
+                    normalizedIntent: "Play track on Spotify",
+                    missingSlots: ["Computer Use permission"],
+                    reasons: [
+                        "No Spotify catalog credentials are configured, so I would need to search inside the local Spotify app.",
+                        "macOS blocks fixed keystroke automation until Computer Use permission is granted through Accessibility."
+                    ],
+                    confidence: 0.78
+                )
+            }
             return try mediaLocalSearchTask(
                 prompt: prompt,
                 query: query,
@@ -367,6 +379,18 @@ public final class PlanningPipeline {
             let candidate = try await context.spotifyCatalogResolver.resolveTrack(query: query)
             return try mediaTask(prompt: prompt, candidate: candidate, resolvedBy: "Spotify catalog search")
         } catch {
+            guard context.permissionChecker.accessibilityTrusted else {
+                return mediaClarificationTask(
+                    prompt: prompt,
+                    normalizedIntent: "Play track on Spotify",
+                    missingSlots: ["Computer Use permission"],
+                    reasons: [
+                        "Spotify catalog search failed, so the fallback would need to search inside the local Spotify app.",
+                        "macOS blocks fixed keystroke automation until Computer Use permission is granted through Accessibility."
+                    ],
+                    confidence: 0.78
+                )
+            }
             return try mediaLocalSearchTask(
                 prompt: prompt,
                 query: query,

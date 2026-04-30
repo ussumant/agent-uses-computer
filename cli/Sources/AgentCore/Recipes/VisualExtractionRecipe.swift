@@ -69,7 +69,7 @@ public struct VisualExtractionRecipe: Recipe {
             kind: .stageChanged,
             stage: "Extract visible tracks",
             message: "Grouping OCR into visible track rows",
-            progress: 0.72,
+            progress: 0.66,
             artifactPaths: [screenshotURL]
         ))
         let parseResult = VisualRowParser().parseSpotifyLikedSongs(
@@ -77,34 +77,57 @@ public struct VisualExtractionRecipe: Recipe {
             requestedCount: requestedCount
         )
 
-        guard !parseResult.rows.isEmpty else {
-            throw AgentError.verificationFailed(
-                "I could not extract any visible Spotify track rows. Make sure Liked Songs is visible, then run again."
+        emit(TaskEvent(
+            kind: .stageChanged,
+            stage: "Understand screenshot",
+            message: "Checking whether the captured text is actually the Liked Songs table",
+            progress: 0.78,
+            artifactPaths: [screenshotURL]
+        ))
+        let understanding = try await context.understandingConnector.analyzeVisualExtraction(
+            VisualUnderstandingRequest(
+                prompt: task.prompt,
+                targetTask: "Export visible Spotify Liked Songs rows to CSV.",
+                requestedCount: requestedCount,
+                screenshotPath: screenshotURL,
+                observations: observations,
+                parserResult: parseResult
             )
-        }
+        )
 
         emit(TaskEvent(
             kind: .stageChanged,
             stage: "Prepare CSV preview",
-            message: "Preparing preview for \(parseResult.rows.count) row\(parseResult.rows.count == 1 ? "" : "s")",
+            message: "Preparing preview for \(understanding.rows.count) row\(understanding.rows.count == 1 ? "" : "s")",
             progress: 0.90,
             artifactPaths: [screenshotURL]
         ))
 
+        let warnings = Array(Set(parseResult.warnings + understanding.warnings)).sorted()
         let preview = ExtractionPreview(
             taskID: task.id,
             requestedCount: requestedCount,
-            rows: parseResult.rows,
-            warnings: parseResult.warnings,
+            rows: understanding.rows,
+            warnings: warnings,
             sourceScreenshotPath: screenshotURL,
             proposedOutputPath: output,
+            understandingResult: understanding,
             createdAt: context.dateProvider()
         )
 
+        let isBlocked = understanding.saveRecommendation == .blocked
+        let message: String
+        if isBlocked {
+            message = understanding.recommendedRetryAction
+                ?? "Preview is blocked because the visible text does not look like Spotify Liked Songs rows."
+        } else {
+            message = "Preview ready with \(preview.rows.count) visible Spotify row\(preview.rows.count == 1 ? "" : "s"). CSV not written yet."
+        }
+
         emit(TaskEvent(
-            kind: .verificationPassed,
+            kind: isBlocked ? .verificationFailed : .verificationPassed,
             stage: "Prepare CSV preview",
-            message: "Preview ready with \(preview.rows.count) visible Spotify row\(preview.rows.count == 1 ? "" : "s"). CSV not written yet.",
+            message: message,
             progress: 1.0,
             artifactPaths: [screenshotURL],
             extractionPreview: preview

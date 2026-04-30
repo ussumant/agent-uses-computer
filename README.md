@@ -2,9 +2,9 @@
 
 Minimal macOS menu-bar agent for Project 1: it turns natural-language requests into confidence-gated, verified native actions.
 
-The assignment recipes remain deterministic and verifier-backed. M3 adds a hybrid planner for dynamic file workflows: existing recipes become high-confidence canned plans, vague file prompts become clarification plans with **Run** disabled, and safe multi-step file plans can be composed from an allowlisted action registry. M4 adds a scalable capability runtime with Spotify as the first media capability. M5 adds a no-LLM visual extraction capability for Spotify Liked Songs CSV: it screenshots the Spotify window, OCRs visible rows, previews them, and writes CSV only after **Save CSV**. If `OPENAI_API_KEY` is present, the app can ask OpenAI for a structured file plan; otherwise it falls back to deterministic recognizers and local tests.
+The assignment recipes remain deterministic and verifier-backed. M3 adds a hybrid planner for dynamic file workflows: existing recipes become high-confidence canned plans, vague file prompts become clarification plans with **Run** disabled, and safe multi-step file plans can be composed from an allowlisted action registry. M4 adds a scalable capability runtime with Spotify as the first media capability. M5 adds visual extraction for Spotify Liked Songs CSV. M7 adds a local CLI understanding connector: Apple Vision reads screenshots, Codex or Claude can classify the screen/rows, and deterministic app code still owns every action and file write. If `OPENAI_API_KEY` is present, the app can ask OpenAI for a structured file plan; otherwise it falls back to deterministic recognizers and local tests.
 
-It does not wrap Claude Code, Codex, voice, arbitrary shell commands, or open-ended GUI computer use. The app shows an Intent + Plan dry run, waits for the user to click **Run**, writes only to a managed output folder, and verifies artifacts or app state before calling tasks complete.
+It does not allow Claude Code, Codex, arbitrary shell commands, or open-ended GUI computer use to execute Mac actions. Local CLI connectors are understanding-only: they may classify screenshot evidence and recommend retry/save states, but registered native actions still do the work. The app prepares and validates an Intent + Plan in the background, auto-runs high-confidence safe plans, writes only to a managed output folder, and verifies artifacts or app state before calling tasks complete.
 
 ![Agent Uses Computer V1 architecture](docs/images/agent-uses-computer-v1-excalidraw.png)
 
@@ -38,7 +38,7 @@ Recipes:
 - `GenericMacAction` handles safe non-recipe requests like opening a folder, URL, web search, or known app. It never writes files and is labeled separately from verifier-backed artifact recipes.
 - `DynamicFileWorkflow` handles safe composed file workflows such as list/filter/sort/select/zip and file-extension summaries.
 - `MediaPlayback` handles Spotify playback by opening Spotify, either playing an exact track URI or using a fixed local search flow, and verifying Spotify reports the expected current track.
-- `VisualExtraction` handles Spotify Liked Songs CSV export by opening the desktop app, capturing only the Spotify window, OCRing visible rows with Apple Vision, showing a preview, and writing a verified CSV only after explicit save.
+- `VisualExtraction` handles Spotify Liked Songs CSV export by opening the desktop app, capturing only the Spotify window, OCRing visible rows with Apple Vision, running a local understanding pass through Codex/Claude when available, showing semantic confidence/retry guidance, and writing a verified CSV only after explicit save.
 
 Generic examples:
 
@@ -54,7 +54,8 @@ Submission polish:
 - **Intent + Plan Card** shows confidence, understood intent, missing slots, reasons, and the proposed steps.
 - **Truth Strip** shows recipe stages as a live checklist.
 - **Truth Card** summarizes prompt, recipe, inputs, verifier result, elapsed time, and artifacts.
-- **Doctor** checks managed output writes, zip/unzip, network, DOCX conversion readiness, Spotify readiness, permissions, and Vision OCR.
+- **Doctor** checks managed output writes, zip/unzip, network, DOCX conversion readiness, Spotify readiness, permissions, Vision OCR, and local understanding connector readiness.
+- **Settings** centralizes permission repair, managed storage, local connector status, and the safety whitelist for readable input folders.
 - **Demo** creates sample input folders under the managed output area and offers one-click prompt loading.
 - **Recent Runs** persists verifier-backed summaries to `~/AgentUsesComputer/Outputs/run-history.jsonl`.
 
@@ -78,7 +79,7 @@ For the smoothest assignment demo when LibreOffice is not installed, use demo mo
 ./script/build_and_run.sh --demo-verify
 ```
 
-The first launch shows **Setup + Permissions**. It runs Doctor automatically, explains which checks are required versus optional, and offers shortcuts to macOS Privacy settings.
+The first launch shows **Setup + Permissions**. It runs Doctor automatically, explains which checks are required versus optional, offers shortcuts to macOS Privacy settings, and re-checks after you grant permissions. The gear button opens **Settings**, where you can manage permissions, outputs, connector readiness, and the readable-folder whitelist. This follows the same shape as Familiar's onboarding: silent check, explicit request CTA, open the exact Privacy pane, poll/recheck when you return, then nudge after macOS has not granted access.
 
 ## Requirements
 
@@ -86,6 +87,7 @@ The first launch shows **Setup + Permissions**. It runs Doctor automatically, ex
 - Xcode command line tools
 - [XcodeGen](https://github.com/yonaskolb/XcodeGen) if regenerating the project from `app/project.yml`
 - Optional: `OPENAI_API_KEY` for structured OpenAI fallback planning.
+- Optional: Codex CLI or Claude Code CLI for local screenshot understanding. Codex is preferred because `codex exec` supports image attachments.
 - Optional for exact Spotify catalog resolution: `SPOTIFY_CLIENT_ID` and `SPOTIFY_CLIENT_SECRET`.
 - Spotify desktop app for media playback and Liked Songs CSV extraction.
 - Screen Recording permission may be requested for Spotify window capture.
@@ -106,14 +108,16 @@ For a demo-only document-conversion mock, launch the app with:
 
 | Capability | Permission or setup | Required for assignment demo? |
 | --- | --- | --- |
-| Largest files / DOCX folders | Read access to the folder named in the prompt. The app includes Desktop, Documents, and Downloads purpose strings. | Yes, if using those folders |
+| Largest files / DOCX folders | Read access to the folder named in the prompt. The folder must be in Settings > Safety Whitelist. Defaults include Desktop, Documents, Downloads, and managed demo outputs. | Yes, if using those folders |
 | Managed outputs | Write access to `~/AgentUsesComputer/Outputs/`. | Yes |
 | Hacker News | Network access. | Yes |
 | DOCX to PDF | LibreOffice, or demo mode mock converter. | Yes |
-| Spotify playback | Spotify app plus Apple Events/Automation; local search may need Accessibility. | No, bonus |
-| Spotify Liked Songs CSV | Spotify app plus Screen Recording for the Spotify-window screenshot. | No, bonus |
+| Spotify playback | Spotify app plus Apple Events/Automation; local search needs Accessibility before Run is enabled. | No, bonus |
+| Spotify Liked Songs CSV | Spotify app plus Screen Recording for the Spotify-window screenshot. Optional Codex/Claude CLI improves screenshot understanding. | No, bonus |
 
-macOS grants protected permissions at first use. The setup card links to Files, Automation, Accessibility, and Screen Recording settings so a new user can recover quickly if a prompt is missed.
+macOS grants protected permissions at first use. The setup card links to Files, Automation, Accessibility, and Screen Recording settings so a new user can recover quickly if a prompt is missed. **Enable Computer Use** calls the macOS Accessibility prompt. **Enable Screen Recording** calls the macOS Screen Capture permission API first, then opens the Screen Recording pane so the app can be added to the list. Doctor does not mark Screen Recording ready from OS status alone: it must write a real probe screenshot under the managed workspace. If Spotify local search hits the macOS keystroke block, the app shows a repair card with **Enable Computer Use**, **Accessibility**, **Automation**, and **Recheck** actions.
+
+The safety whitelist controls readable input folders for file workflows. It does not expand write permissions: writes remain limited to `~/AgentUsesComputer/Outputs/` and task workspaces.
 
 ## Build and test
 
@@ -161,9 +165,9 @@ Run the full submission check:
 2. Review **Setup + Permissions**. It runs Doctor automatically on first launch.
 3. Click **Demo Data** or **Demo** to create safe sample input folders.
 4. Enter a supported natural-language task.
-5. Press Return or click the checklist button to prepare a dry run.
-6. Review the Intent + Plan card: confidence, understood intent, inputs, outputs, steps, and safety note.
-7. Click **Run**.
+5. Press Return or click **Run**.
+6. The app prepares the plan in the background, auto-runs high-confidence safe tasks, and shows the Intent + Plan as expandable proof.
+7. If the task is missing a folder, permission, or confidence, execution stops and the panel asks only for the missing piece.
 8. Watch the Truth Strip and event log stream.
 9. Use the Truth Card reveal button after verification passes.
 
@@ -181,7 +185,7 @@ Medium-confidence file prompts stay in the panel with **Run** disabled until the
 No verified recipe matched that exact prompt. I can convert .docx files in a folder to .pdf...
 ```
 
-Spotify playback prompts require Spotify to be installed. Track-name prompts do **not** require Spotify developer credentials: without credentials, the app opens Spotify, searches locally, plays the top result, and verifies the current track. macOS may ask for Automation or Accessibility permission on the first real run. Direct Spotify track URI prompts still use exact URI playback.
+Spotify playback prompts require Spotify to be installed. Track-name prompts do **not** require Spotify developer credentials: without credentials, the app opens Spotify, searches locally, plays the top result, and verifies the current track. Because local search sends fixed keystrokes to Spotify, **Run** stays disabled until Accessibility permission is granted. Direct Spotify track URI prompts still use exact URI playback.
 
 Spotify Liked Songs CSV prompts do not use Spotify OAuth, client secrets, or web fallback. They use the desktop app plus a Spotify-window-only screenshot. If fewer than the requested rows are visible, the preview warns and lets you save the visible subset.
 
@@ -204,9 +208,12 @@ For the DOCX demo with placeholder files, launch the app in mock mode:
 ## Troubleshooting
 
 - **DOCX conversion warning:** install LibreOffice or launch with `./script/build_and_run.sh --demo-verify`.
-- **Spotify Automation warning:** open Setup, click **Automation**, and allow Agent Uses Computer or Xcode/osascript when macOS asks.
-- **Screen Recording warning:** open Setup, click **Screen Recording**, enable the app/Xcode, then restart the app.
+- **Spotify local search warning:** click **Enable Computer Use** or open **Accessibility**, enable Agent Uses Computer or Xcode depending on how you launched the app, then relaunch and rerun Doctor.
+- **Spotify Automation warning:** open Setup, click **Automation**, and allow Agent Uses Computer or Xcode when macOS asks.
+- **Screen Recording warning:** open Setup, click **Enable Screen Recording**, enable Agent Uses Computer or Xcode in System Settings, then restart the app. Doctor only passes after a real probe screenshot succeeds; if it keeps nudging, toggle the app off/on in Screen Recording and relaunch. Use `./script/build_and_run.sh` for local demos because it signs the app with "Sign to Run Locally"; unsigned builds are less reliable for macOS privacy prompts.
+- **Need to share diagnostics:** open **Settings** and click **Copy Diagnostics**. It copies permission-flow states and Doctor checks to the clipboard.
 - **Typed folder fails:** use a real readable folder path or grant Files and Folders access in System Settings.
+- **Folder not in whitelist:** open **Settings** > **Safety Whitelist**, click **Add Folder**, and run the prompt again.
 - **Menu-bar popover disappears during a run:** click the persistent window button in the header before running long tasks.
 
 ## Project layout

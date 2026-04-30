@@ -35,7 +35,20 @@ public struct ExtractionPreview: Identifiable, Codable, Equatable {
     public let warnings: [String]
     public let sourceScreenshotPath: URL
     public let proposedOutputPath: URL
+    public let understandingResult: VisualUnderstandingResult?
     public let createdAt: Date
+
+    public var saveRecommendation: VisualSaveRecommendation {
+        understandingResult?.saveRecommendation ?? .safeToSave
+    }
+
+    public var semanticConfidence: Double? {
+        understandingResult?.semanticConfidence
+    }
+
+    public var ocrConfidence: Double? {
+        understandingResult?.ocrConfidence
+    }
 
     public init(
         id: UUID = UUID(),
@@ -45,6 +58,7 @@ public struct ExtractionPreview: Identifiable, Codable, Equatable {
         warnings: [String],
         sourceScreenshotPath: URL,
         proposedOutputPath: URL,
+        understandingResult: VisualUnderstandingResult? = nil,
         createdAt: Date
     ) {
         self.id = id
@@ -54,6 +68,7 @@ public struct ExtractionPreview: Identifiable, Codable, Equatable {
         self.warnings = warnings
         self.sourceScreenshotPath = sourceScreenshotPath
         self.proposedOutputPath = proposedOutputPath
+        self.understandingResult = understandingResult
         self.createdAt = createdAt
     }
 }

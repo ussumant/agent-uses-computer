@@ -3,10 +3,12 @@ import Foundation
 public struct PathPolicy {
     public let workspaceRoot: URL
     public let outputRoot: URL
+    public let readableRoots: [URL]
 
-    public init(workspaceRoot: URL, outputRoot: URL) {
+    public init(workspaceRoot: URL, outputRoot: URL, readableRoots: [URL] = []) {
         self.workspaceRoot = workspaceRoot.standardizedFileURL
         self.outputRoot = outputRoot.standardizedFileURL
+        self.readableRoots = readableRoots.map(\.standardizedFileURL)
     }
 
     public func expandUserPath(_ rawPath: String) -> URL {
@@ -20,6 +22,10 @@ public struct PathPolicy {
 
         guard !isSystemPath(url) else {
             throw AgentError.pathNotAllowed("That folder is outside the allowed user workspace: \(url.path)")
+        }
+
+        guard isAllowedReadablePath(url) else {
+            throw AgentError.pathNotAllowed("That folder is not in the allowed input folders. Add it in Settings > Safety Whitelist: \(url.path)")
         }
 
         var isDirectory: ObjCBool = false
@@ -41,6 +47,10 @@ public struct PathPolicy {
             throw AgentError.pathNotAllowed("That path is outside the allowed user workspace: \(url.path)")
         }
 
+        guard isAllowedReadablePath(url) else {
+            throw AgentError.pathNotAllowed("That path is not in the allowed input folders. Add it in Settings > Safety Whitelist: \(url.path)")
+        }
+
         guard FileManager.default.fileExists(atPath: url.path) else {
             throw AgentError.invalidPath("Path does not exist: \(url.path)")
         }
@@ -50,6 +60,18 @@ public struct PathPolicy {
         }
 
         return url
+    }
+
+    private func isAllowedReadablePath(_ url: URL) -> Bool {
+        guard !readableRoots.isEmpty else {
+            return true
+        }
+
+        let path = url.standardizedFileURL.path
+        return readableRoots.contains { root in
+            let rootPath = root.standardizedFileURL.path
+            return path == rootPath || path.hasPrefix(rootPath + "/")
+        }
     }
 
     public func ensureAllowedOutput(_ url: URL) throws {

@@ -1,4 +1,7 @@
 import Foundation
+#if os(macOS)
+import AppKit
+#endif
 
 public struct SpotifyTrackCandidate: Codable, Equatable {
     public let query: String
@@ -177,9 +180,10 @@ public struct LiveSpotifyAppClient: SpotifyAppClient {
             play track "\(uri)"
         end tell
         """
-        let result = try ProcessRunner.run("/usr/bin/osascript", arguments: ["-e", script])
-        guard result.terminationStatus == 0 else {
-            throw AgentError.executionFailed("Spotify could not play \(uri): \(result.standardError)")
+        do {
+            _ = try runAppleScript(script)
+        } catch {
+            throw AgentError.executionFailed("Spotify could not play \(uri): \(error.localizedDescription)")
         }
     }
 
@@ -211,11 +215,11 @@ public struct LiveSpotifyAppClient: SpotifyAppClient {
             end tell
         end tell
         """
-        let result = try ProcessRunner.run("/usr/bin/osascript", arguments: ["-e", script])
-        guard result.terminationStatus == 0 else {
-            let detail = result.standardError.isEmpty ? result.standardOutput : result.standardError
+        do {
+            _ = try runAppleScript(script)
+        } catch {
             throw AgentError.executionFailed(
-                "Spotify local search could not be automated. Allow AgentUsesComputer, Xcode, or osascript in System Settings > Privacy & Security > Accessibility, then try again. Details: \(detail)"
+                "Spotify local search could not be automated. Click Enable Computer Use in Settings, allow Agent Uses Computer or Xcode in System Settings > Privacy & Security > Accessibility and Automation, then try again. Details: \(error.localizedDescription)"
             )
         }
     }
@@ -238,12 +242,14 @@ public struct LiveSpotifyAppClient: SpotifyAppClient {
             return currentState & linefeed & currentName & linefeed & currentArtist & linefeed & currentAlbum & linefeed & currentURI
         end tell
         """
-        let result = try ProcessRunner.run("/usr/bin/osascript", arguments: ["-e", script])
-        guard result.terminationStatus == 0 else {
-            throw AgentError.executionFailed("Could not inspect Spotify playback: \(result.standardError)")
+        let output: String
+        do {
+            output = try runAppleScript(script)
+        } catch {
+            throw AgentError.executionFailed("Could not inspect Spotify playback: \(error.localizedDescription)")
         }
 
-        let lines = result.standardOutput
+        let lines = output
             .trimmingCharacters(in: .whitespacesAndNewlines)
             .components(separatedBy: .newlines)
 
@@ -274,6 +280,28 @@ public struct LiveSpotifyAppClient: SpotifyAppClient {
             .replacingOccurrences(of: "\\", with: "\\\\")
             .replacingOccurrences(of: "\"", with: "\\\"")
         return "\"\(escaped)\""
+    }
+
+    private func runAppleScript(_ source: String) throws -> String {
+        #if os(macOS)
+        var errorInfo: NSDictionary?
+        guard let script = NSAppleScript(source: source) else {
+            throw AgentError.executionFailed("Could not compile AppleScript.")
+        }
+        let descriptor = script.executeAndReturnError(&errorInfo)
+        if let errorInfo {
+            let message = [
+                errorInfo[NSAppleScript.errorMessage] as? String,
+                errorInfo[NSAppleScript.errorNumber].map { "(\($0))" }
+            ]
+            .compactMap { $0 }
+            .joined(separator: " ")
+            throw AgentError.executionFailed(message.isEmpty ? "AppleScript failed." : message)
+        }
+        return descriptor.stringValue ?? ""
+        #else
+        throw AgentError.executionFailed("AppleScript is only available on macOS.")
+        #endif
     }
 }
 

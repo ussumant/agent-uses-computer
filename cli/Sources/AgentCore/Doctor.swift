@@ -70,6 +70,7 @@ public struct Doctor {
         var checks: [DoctorCheck] = []
 
         checks.append(outputFolderCheck())
+        checks.append(readableWhitelistCheck())
         checks.append(executableCheck(path: "/usr/bin/zip", name: "zip"))
         checks.append(executableCheck(path: "/usr/bin/unzip", name: "unzip"))
 
@@ -126,13 +127,14 @@ public struct Doctor {
                 : "Spotify credentials are optional. Without them, track-name prompts use local Spotify search and verification."
         ))
 
+        let accessibilityTrusted = context.permissionChecker.accessibilityTrusted
         checks.append(DoctorCheck(
             id: "spotify-ui-automation",
             name: "Spotify local search permission",
-            status: Doctor.accessibilityTrusted ? .passed : .warning,
-            message: Doctor.accessibilityTrusted
+            status: accessibilityTrusted ? .passed : .warning,
+            message: accessibilityTrusted
                 ? "Accessibility permission is available for local Spotify search."
-                : "Local Spotify search may ask for Accessibility permission on first run."
+                : "Local Spotify search needs Computer Use permission through Accessibility before it can send fixed keystrokes to Spotify. Click Enable Computer Use, then allow Agent Uses Computer or Xcode depending on how you launched it."
         ))
 
         checks.append(DoctorCheck(
@@ -144,13 +146,20 @@ public struct Doctor {
                 : "Spotify desktop app is required for Liked Songs CSV extraction."
         ))
 
+        let screenCaptureTrusted = context.permissionChecker.screenCaptureTrusted
+        let screenCaptureProbe = screenCaptureTrusted
+            ? context.screenCapturePermissionProbe.probe(workspaceRoot: context.workspaceRoot)
+            : ScreenCaptureProbeResult(
+                status: .notGranted,
+                message: "Screen Recording is not granted yet. Click Enable Screen Recording so macOS can add this app to the Screen Recording list."
+            )
         checks.append(DoctorCheck(
             id: "screen-recording",
             name: "Screen Recording permission",
-            status: Doctor.screenCaptureTrusted ? .passed : .warning,
-            message: Doctor.screenCaptureTrusted
-                ? "Screen Recording permission is available for window capture."
-                : "Spotify window capture may ask for Screen Recording permission on first run."
+            status: screenCaptureProbe.passed ? .passed : .warning,
+            message: screenCaptureProbe.passed
+                ? "\(screenCaptureProbe.message)\(screenCaptureProbe.evidencePath.map { " Probe: \($0.path)." } ?? "")"
+                : screenCaptureProbe.message
         ))
 
         checks.append(DoctorCheck(
@@ -162,23 +171,21 @@ public struct Doctor {
                 : "Apple Vision OCR is unavailable on this machine."
         ))
 
+        let codexStatus = UnderstandingCLIProbe.detect(.codex)
+        checks.append(understandingEngineCheck(status: codexStatus))
+
+        let claudeStatus = UnderstandingCLIProbe.detect(.claude)
+        checks.append(understandingEngineCheck(status: claudeStatus))
+
+        let selected = context.understandingConnector.selectedEngine?.serviceLabel ?? "Vision-only fallback"
+        checks.append(DoctorCheck(
+            id: "understanding-mode",
+            name: "Screenshot understanding mode",
+            status: context.understandingConnector.isAvailable ? .passed : .warning,
+            message: "\(context.understandingConnector.modeDescription). Selected engine: \(selected)."
+        ))
+
         return DoctorReport(generatedAt: context.dateProvider(), checks: checks)
-    }
-
-    private static var accessibilityTrusted: Bool {
-        #if os(macOS)
-        AXIsProcessTrusted()
-        #else
-        false
-        #endif
-    }
-
-    private static var screenCaptureTrusted: Bool {
-        #if os(macOS)
-        CGPreflightScreenCaptureAccess()
-        #else
-        false
-        #endif
     }
 
     private func outputFolderCheck() -> DoctorCheck {
@@ -203,6 +210,28 @@ public struct Doctor {
         }
     }
 
+    private func readableWhitelistCheck() -> DoctorCheck {
+        let roots = context.allowedReadRoots
+        guard !roots.isEmpty else {
+            return DoctorCheck(
+                id: "readable-whitelist",
+                name: "Readable input whitelist",
+                status: .warning,
+                message: "No readable input folders are configured. Add folders in Settings > Safety Whitelist before running file workflows."
+            )
+        }
+
+        let readableCount = roots.filter { FileManager.default.isReadableFile(atPath: $0.path) }.count
+        return DoctorCheck(
+            id: "readable-whitelist",
+            name: "Readable input whitelist",
+            status: readableCount > 0 ? .passed : .warning,
+            message: readableCount > 0
+                ? "\(readableCount) allowed input folder(s) are readable."
+                : "Allowed input folders are configured, but none are currently readable."
+        )
+    }
+
     private func executableCheck(path: String, name: String) -> DoctorCheck {
         let exists = FileManager.default.isExecutableFile(atPath: path)
         return DoctorCheck(
@@ -210,6 +239,34 @@ public struct Doctor {
             name: name,
             status: exists ? .passed : .failed,
             message: exists ? "\(path) is available." : "\(path) is missing."
+        )
+    }
+
+    private func understandingEngineCheck(status: UnderstandingCLIStatus) -> DoctorCheck {
+        let id = "understanding-\(status.kind.rawValue)"
+        let name = "\(status.kind.serviceLabel) understanding"
+        if let path = status.path, status.isAuthenticated {
+            let version = status.version.isEmpty ? "" : " Version: \(status.version)."
+            return DoctorCheck(
+                id: id,
+                name: name,
+                status: .passed,
+                message: "\(path) is installed and local auth was found.\(version)"
+            )
+        }
+        if let path = status.path {
+            return DoctorCheck(
+                id: id,
+                name: name,
+                status: .warning,
+                message: "\(path) is installed, but local auth was not detected. Visual extraction will fall back if this CLI cannot run."
+            )
+        }
+        return DoctorCheck(
+            id: id,
+            name: name,
+            status: .warning,
+            message: "\(status.kind.serviceLabel) is not installed. Install with `\(status.kind.installCommand)` to use it for screenshot understanding."
         )
     }
 

@@ -18,28 +18,28 @@
 
 1. Open the menu-bar app.
 2. Show **Setup + Permissions**. Explain that macOS permissions are granted post-install by the user, not silently by the app.
-3. Point to the Doctor checklist: outputs, zip/unzip, network, DOCX converter/mock mode, Spotify, Apple Events, Accessibility, Screen Recording, and Vision OCR.
-4. Click **Demo Data** and point out that sample inputs are created under managed outputs.
-5. Click **Continue** to show the normal agent panel.
-6. Run **Largest files**:
+3. Point to the Doctor checklist: outputs, zip/unzip, network, DOCX converter/mock mode, Spotify, Apple Events, Accessibility, Screen Recording, Vision OCR, and local Codex/Claude understanding connectors. Mention the Familiar-style flow: silent check, explicit request, open the exact Privacy pane, poll/re-check when the user returns, and nudge if macOS still has not granted access.
+4. For Screen Recording, explain that the app does not trust OS status alone; it must create a real probe screenshot under the managed workspace before Doctor marks capture ready.
+5. Click **Demo Data** and point out that sample inputs are created under managed outputs.
+6. Click **Continue** to show the normal agent panel.
+7. Run **Largest files**:
    - Load the prompt.
-   - Press Return and explain this prepares the plan only.
-   - Click **Run**.
+   - Press Return and explain the app prepares the plan in the background, auto-runs because confidence is high, and still shows the plan as proof.
    - Show Truth Strip, Event Log, Truth Card, and Reveal in Finder.
-7. Run **DOCX mock**:
+8. Run **DOCX mock**:
    - Load the prompt.
    - Mention mock mode is documented and explicit.
-   - Click **Run** and reveal generated PDFs.
-8. Run **Hacker News**:
+   - Press Return and reveal generated PDFs.
+9. Run **Hacker News**:
    - Load the prompt.
    - Show Hacker News opening, API-backed Markdown output, verification, and reveal.
-9. Run a no-write generic action:
+10. Run a no-write generic action:
    - Use `open outputs folder`.
    - Explain this lane is intentionally labeled differently because it verifies macOS accepted the open request, not an artifact.
-10. Optional bonus if permissions are ready:
+11. Optional bonus if permissions are ready:
     - `play Shoot to Thrill on Spotify`
     - `export first 10 Spotify liked songs to csv`
-    - For visual extraction, show the preview-first card and **Save CSV**.
-11. Close with architecture:
-    - SwiftUI input -> AgentRunner -> IntentAnalysis + ExecutionPlan -> dry run -> user confirmation -> native action -> verifier -> Truth Card.
-    - Safety model: allowlisted capabilities, path policy, managed outputs, no arbitrary shell/model-generated UI actions.
+    - For visual extraction, show the preview-first card, OCR vs semantic confidence, rejected OCR/retry guidance when needed, and **Save CSV** or **Save Anyway**.
+12. Close with architecture:
+    - SwiftUI input -> AgentRunner -> IntentAnalysis + ExecutionPlan -> auto-run if safe/high-confidence or clarify/block -> native action -> verifier -> Truth Card.
+    - Safety model: allowlisted capabilities, path policy, managed outputs, local CLI understanding only, no arbitrary shell/model-generated UI actions.

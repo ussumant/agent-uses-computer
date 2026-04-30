@@ -13,6 +13,10 @@ public struct AgentContext {
     public let windowLocator: any WindowLocator
     public let screenCaptureClient: any ScreenCaptureClient
     public let ocrClient: any OCRClient
+    public let understandingConnector: any UnderstandingConnector
+    public let permissionChecker: any MacPermissionChecker
+    public let screenCapturePermissionProbe: any ScreenCapturePermissionProbe
+    public let allowedReadRoots: [URL]
     public let csvWriter: CSVWriter
     public let dateProvider: () -> Date
 
@@ -28,14 +32,20 @@ public struct AgentContext {
         windowLocator: any WindowLocator = LiveWindowLocator(),
         screenCaptureClient: any ScreenCaptureClient = LiveScreenCaptureClient(),
         ocrClient: any OCRClient = VisionOCRClient(),
+        understandingConnector: any UnderstandingConnector = VisionOnlyUnderstandingConnector(),
+        permissionChecker: any MacPermissionChecker = LiveMacPermissionChecker(),
+        screenCapturePermissionProbe: any ScreenCapturePermissionProbe = StaticScreenCapturePermissionProbe(),
+        allowedReadRoots: [URL] = [],
         csvWriter: CSVWriter = CSVWriter(),
         dateProvider: @escaping () -> Date = Date.init
     ) {
         self.workspaceRoot = workspaceRoot.standardizedFileURL
         self.outputRoot = outputRoot.standardizedFileURL
+        self.allowedReadRoots = allowedReadRoots.map(\.standardizedFileURL)
         self.pathPolicy = PathPolicy(
             workspaceRoot: self.workspaceRoot,
-            outputRoot: self.outputRoot
+            outputRoot: self.outputRoot,
+            readableRoots: self.allowedReadRoots
         )
         self.docConverter = docConverter
         self.hackerNewsClient = hackerNewsClient
@@ -46,6 +56,9 @@ public struct AgentContext {
         self.windowLocator = windowLocator
         self.screenCaptureClient = screenCaptureClient
         self.ocrClient = ocrClient
+        self.understandingConnector = understandingConnector
+        self.permissionChecker = permissionChecker
+        self.screenCapturePermissionProbe = screenCapturePermissionProbe
         self.csvWriter = csvWriter
         self.dateProvider = dateProvider
     }
@@ -53,12 +66,13 @@ public struct AgentContext {
     public static func live() -> AgentContext {
         let home = FileManager.default.homeDirectoryForCurrentUser
         let root = home.appendingPathComponent("AgentUsesComputer", isDirectory: true)
+        let outputRoot = root.appendingPathComponent("Outputs", isDirectory: true)
         let mockDocuments = ProcessInfo.processInfo.environment["AGENT_USES_COMPUTER_MOCK_DOC_CONVERSION"] == "1"
             || ProcessInfo.processInfo.arguments.contains("--demo-mode")
 
         return AgentContext(
             workspaceRoot: root.appendingPathComponent("workspace", isDirectory: true),
-            outputRoot: root.appendingPathComponent("Outputs", isDirectory: true),
+            outputRoot: outputRoot,
             docConverter: mockDocuments ? MockDocConverter() : LibreOfficeDocConverter(),
             hackerNewsClient: LiveHackerNewsClient(),
             urlPresenter: LiveURLPresenter(),
@@ -68,6 +82,10 @@ public struct AgentContext {
             windowLocator: LiveWindowLocator(),
             screenCaptureClient: LiveScreenCaptureClient(),
             ocrClient: VisionOCRClient(),
+            understandingConnector: LocalCLIUnderstandingConnector.defaultOrFallback(),
+            permissionChecker: LiveMacPermissionChecker(),
+            screenCapturePermissionProbe: LiveScreenCapturePermissionProbe(),
+            allowedReadRoots: SafetySettingsStore.allowedReadRoots(outputRoot: outputRoot),
             csvWriter: CSVWriter()
         )
     }

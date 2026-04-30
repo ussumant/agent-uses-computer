@@ -17,6 +17,25 @@ final class AgentCoreTests: XCTestCase {
         XCTAssertThrowsError(try context.pathPolicy.ensureAllowedOutput(outside))
     }
 
+    func testPathPolicyReadableRootsActAsInputWhitelist() throws {
+        let root = try makeTempRoot()
+        let allowed = root.appendingPathComponent("Allowed", isDirectory: true)
+        let blocked = root.appendingPathComponent("Blocked", isDirectory: true)
+        try FileManager.default.createDirectory(at: allowed, withIntermediateDirectories: true)
+        try FileManager.default.createDirectory(at: blocked, withIntermediateDirectories: true)
+
+        let policy = PathPolicy(
+            workspaceRoot: root.appendingPathComponent("workspace", isDirectory: true),
+            outputRoot: root.appendingPathComponent("Outputs", isDirectory: true),
+            readableRoots: [allowed]
+        )
+
+        XCTAssertNoThrow(try policy.requireReadableFolder(allowed.path))
+        XCTAssertThrowsError(try policy.requireReadableFolder(blocked.path)) { error in
+            XCTAssertTrue(String(describing: error).contains("allowed input folders"))
+        }
+    }
+
     func testLargestFilesZipCreatesVerifiedArchive() async throws {
         let root = try makeTempRoot()
         let input = root.appendingPathComponent("Input", isDirectory: true)
@@ -336,6 +355,7 @@ final class AgentCoreTests: XCTestCase {
             urlPresenter: NoopURLPresenter(),
             spotifyCatalogResolver: FakeSpotifyCatalogResolver(),
             spotifyAppClient: RecordingSpotifyAppClient(),
+            permissionChecker: FakeMacPermissionChecker(),
             dateProvider: { Date(timeIntervalSince1970: 1_775_000_000) }
         )
 
@@ -352,10 +372,97 @@ final class AgentCoreTests: XCTestCase {
         let ids = Set(report.checks.map(\.id))
 
         XCTAssertTrue(ids.contains("output-folder"))
+        XCTAssertTrue(ids.contains("readable-whitelist"))
         XCTAssertTrue(ids.contains("apple-events"))
         XCTAssertTrue(ids.contains("spotify-ui-automation"))
         XCTAssertTrue(ids.contains("screen-recording"))
         XCTAssertTrue(ids.contains("vision-ocr"))
+        XCTAssertTrue(ids.contains("understanding-codex"))
+        XCTAssertTrue(ids.contains("understanding-claude"))
+        XCTAssertTrue(ids.contains("understanding-mode"))
+    }
+
+    func testPermissionFlowStateTransitionsThroughWaitingNudgeAndGranted() {
+        let now = Date(timeIntervalSince1970: 10)
+        var item = PermissionFlowItem(
+            kind: .screenRecording,
+            isOptional: true,
+            state: .ready,
+            detail: "Ready to request."
+        )
+
+        item = item.applying(.requestStarted(message: "Requesting access."), now: now)
+        XCTAssertEqual(item.state, .requesting)
+        XCTAssertEqual(item.detail, "Requesting access.")
+
+        item = item.applying(.waiting(message: "Waiting for macOS."), now: now.addingTimeInterval(1))
+        XCTAssertEqual(item.state, .waiting)
+
+        item = item.applying(
+            .pollFinished(
+                granted: false,
+                attempt: 14,
+                maxAttempts: 15,
+                waitingMessage: "Still waiting; toggle the app and relaunch."
+            ),
+            now: now.addingTimeInterval(30)
+        )
+        XCTAssertEqual(item.state, .nudging)
+        XCTAssertTrue(item.detail.contains("Still waiting"))
+
+        item = item.applying(
+            .pollFinished(
+                granted: true,
+                attempt: 2,
+                maxAttempts: 15,
+                waitingMessage: "ignored"
+            ),
+            now: now.addingTimeInterval(32)
+        )
+        XCTAssertEqual(item.state, .granted)
+    }
+
+    func testScreenRecordingDoctorRequiresActualProbeBeforePassing() async throws {
+        let root = try makeTempRoot()
+        let context = makeContext(
+            root: root,
+            permissionChecker: FakeMacPermissionChecker(screenCaptureTrusted: true),
+            screenCapturePermissionProbe: FakeScreenCapturePermissionProbe(
+                result: ScreenCaptureProbeResult(
+                    status: .failed,
+                    message: "Probe could not capture."
+                )
+            )
+        )
+
+        let report = await Doctor(context: context, networkCheck: { true }).run()
+        let check = try XCTUnwrap(report.checks.first { $0.id == "screen-recording" })
+
+        XCTAssertNotEqual(check.status, .passed)
+        XCTAssertTrue(check.message.contains("Probe could not capture"))
+    }
+
+    func testScreenRecordingDoctorReportsProbeEvidenceWhenItPasses() async throws {
+        let root = try makeTempRoot()
+        let evidence = root.appendingPathComponent("workspace/probe.png")
+        let context = makeContext(
+            root: root,
+            permissionChecker: FakeMacPermissionChecker(screenCaptureTrusted: true),
+            screenCapturePermissionProbe: FakeScreenCapturePermissionProbe(
+                result: ScreenCaptureProbeResult(
+                    status: .passed,
+                    message: "Probe worked.",
+                    evidencePath: evidence
+                )
+            )
+        )
+
+        let report = await Doctor(context: context, networkCheck: { true }).run()
+        let check = try XCTUnwrap(report.checks.first { $0.id == "screen-recording" })
+
+        XCTAssertEqual(check.status, .passed)
+        XCTAssertTrue(check.message.contains("Probe worked"))
+        XCTAssertTrue(check.message.contains(evidence.path))
     }
 
     func testDemoDataBuilderWritesOnlyUnderManagedOutputs() throws {
@@ -643,6 +750,40 @@ final class AgentCoreTests: XCTestCase {
         ])
     }
 
+    func testSpotifyLocalSearchRequiresAccessibilityPermission() async throws {
+        let root = try makeTempRoot()
+        let runner = AgentRunner(
+            context: makeContext(
+                root: root,
+                spotifyCatalogResolver: FakeSpotifyCatalogResolver(isConfigured: false),
+                spotifyAppClient: RecordingSpotifyAppClient(),
+                permissionChecker: FakeMacPermissionChecker(accessibilityTrusted: false)
+            ),
+            llmPlanClient: nil
+        )
+
+        let task = try await runner.prepare(prompt: "play what is love on spotify")
+
+        XCTAssertEqual(task.recipeName, PlanningPipeline.clarificationRecipeName)
+        XCTAssertEqual(task.intentAnalysis?.category, .mediaPlayback)
+        XCTAssertTrue(task.intentAnalysis?.missingSlots.contains("Computer Use permission") == true)
+        XCTAssertFalse(task.isExecutable)
+    }
+
+    func testDoctorReportsMissingAccessibilityPermissionCleanly() async throws {
+        let root = try makeTempRoot()
+        let report = await AgentRunner(
+            context: makeContext(
+                root: root,
+                permissionChecker: FakeMacPermissionChecker(accessibilityTrusted: false)
+            )
+        ).runDoctor()
+
+        let check = try XCTUnwrap(report.checks.first { $0.id == "spotify-ui-automation" })
+        XCTAssertEqual(check.status, .warning)
+        XCTAssertTrue(check.message.contains("Computer Use permission"))
+    }
+
     func testSpotifyDirectTrackURIDoesNotNeedCatalogCredentials() async throws {
         let root = try makeTempRoot()
         let runner = AgentRunner(
@@ -789,6 +930,130 @@ final class AgentCoreTests: XCTestCase {
         XCTAssertFalse(task.isExecutable)
     }
 
+    func testUnderstandingEngineSelectionDefaultsToCodexThenClaudeFallback() {
+        let suiteName = "UnderstandingEngineKindTests.\(UUID().uuidString)"
+        let defaults = UserDefaults(suiteName: suiteName)!
+        defaults.removePersistentDomain(forName: suiteName)
+        defer { defaults.removePersistentDomain(forName: suiteName) }
+
+        XCTAssertEqual(
+            UnderstandingEngineKind.resolvedSelection(in: defaults) { $0 == .codex },
+            .codex
+        )
+        XCTAssertEqual(
+            UnderstandingEngineKind.resolvedSelection(in: defaults) { $0 == .claude },
+            .claude
+        )
+
+        UnderstandingEngineKind.storeSelection(.claude, in: defaults)
+        XCTAssertEqual(
+            UnderstandingEngineKind.resolvedSelection(in: defaults) { $0 == .codex },
+            .claude
+        )
+    }
+
+    func testCodexUnderstandingArgsIncludeImageSchemaSandboxAndDisables() {
+        let args = CodexUnderstandingArgumentBuilder.build(
+            request: CodexUnderstandingArgumentsRequest(
+                workingDirectory: URL(fileURLWithPath: "/tmp/agent-understanding"),
+                screenshotPath: URL(fileURLWithPath: "/tmp/spotify.png"),
+                outputURL: URL(fileURLWithPath: "/tmp/result.json"),
+                schemaURL: URL(fileURLWithPath: "/tmp/schema.json"),
+                modelOverride: "gpt-5.4-mini",
+                reasoningEffort: "low"
+            )
+        )
+
+        XCTAssertEqual(Array(args.prefix(2)), ["exec", "--json"])
+        XCTAssertTrue(args.contains("--image"))
+        XCTAssertTrue(args.contains("/tmp/spotify.png"))
+        XCTAssertTrue(args.contains("--output-schema"))
+        XCTAssertTrue(args.contains("/tmp/schema.json"))
+        XCTAssertTrue(args.contains("--ephemeral"))
+        XCTAssertTrue(args.contains("read-only"))
+        XCTAssertTrue(args.contains("--disable"))
+        XCTAssertTrue(args.contains("plugins"))
+        XCTAssertTrue(args.contains("mcp_servers={}"))
+        XCTAssertTrue(args.contains("plugins.\"computer-use@openai-bundled\".enabled=false"))
+        XCTAssertTrue(args.contains("model_reasoning_effort=\"low\""))
+        XCTAssertTrue(args.contains("gpt-5.4-mini"))
+        XCTAssertEqual(args.last, "-")
+    }
+
+    func testClaudeUnderstandingArgsDisableToolsAndRequireSchema() {
+        let args = ClaudeUnderstandingArgumentBuilder.build(schema: #"{"type":"object"}"#, modelOverride: "sonnet")
+
+        XCTAssertTrue(args.contains("-p"))
+        XCTAssertTrue(args.contains("--output-format"))
+        XCTAssertTrue(args.contains("json"))
+        XCTAssertTrue(args.contains("--json-schema"))
+        XCTAssertTrue(args.contains(#"{"type":"object"}"#))
+        XCTAssertTrue(args.contains("--tools"))
+        XCTAssertTrue(args.contains(""))
+        XCTAssertTrue(args.contains("--disable-slash-commands"))
+        XCTAssertTrue(args.contains("--permission-mode"))
+        XCTAssertTrue(args.contains("dontAsk"))
+        XCTAssertTrue(args.contains("--no-session-persistence"))
+        XCTAssertTrue(args.contains("sonnet"))
+    }
+
+    func testVisionOnlyUnderstandingBlocksSidebarRowsEvenWithHighOCRConfidence() async throws {
+        let request = VisualUnderstandingRequest(
+            prompt: "export first 10 Spotify liked songs to csv",
+            targetTask: "Export visible Spotify Liked Songs rows to CSV.",
+            requestedCount: 10,
+            screenshotPath: URL(fileURLWithPath: "/tmp/spotify.png"),
+            observations: [
+                ocr("What do you want to play?", x: 0.10, y: 0.90, confidence: 1.0),
+                ocr("Create", x: 0.12, y: 0.82, confidence: 1.0),
+                ocr("Playlists", x: 0.12, y: 0.76, confidence: 1.0),
+                ocr("Recents", x: 0.12, y: 0.70, confidence: 1.0)
+            ],
+            parserResult: VisualRowParser().parseSpotifyLikedSongs(
+                observations: [
+                    ocr("What do you want to play?", x: 0.10, y: 0.90, confidence: 1.0),
+                    ocr("Create", x: 0.12, y: 0.82, confidence: 1.0),
+                    ocr("Playlists", x: 0.12, y: 0.76, confidence: 1.0),
+                    ocr("Recents", x: 0.12, y: 0.70, confidence: 1.0)
+                ],
+                requestedCount: 10
+            )
+        )
+
+        let result = try await VisionOnlyUnderstandingConnector().analyzeVisualExtraction(request)
+
+        XCTAssertEqual(result.saveRecommendation, .blocked)
+        XCTAssertTrue(result.rows.isEmpty)
+        XCTAssertFalse(result.isTargetScreen)
+        XCTAssertTrue(result.recommendedRetryAction?.contains("navigation or search UI") == true)
+    }
+
+    func testVisionOnlyUnderstandingAllowsValidLikedSongsRows() async throws {
+        let observations = [
+            ocr("Liked Songs", x: 0.10, y: 0.92),
+            ocr("Song A", x: 0.12, y: 0.78),
+            ocr("Artist A", x: 0.36, y: 0.78),
+            ocr("Album A", x: 0.58, y: 0.78)
+        ]
+        let request = VisualUnderstandingRequest(
+            prompt: "export first 1 Spotify liked songs to csv",
+            targetTask: "Export visible Spotify Liked Songs rows to CSV.",
+            requestedCount: 1,
+            screenshotPath: URL(fileURLWithPath: "/tmp/spotify.png"),
+            observations: observations,
+            parserResult: VisualRowParser().parseSpotifyLikedSongs(
+                observations: observations,
+                requestedCount: 1
+            )
+        )
+
+        let result = try await VisionOnlyUnderstandingConnector().analyzeVisualExtraction(request)
+
+        XCTAssertEqual(result.saveRecommendation, .safeToSave)
+        XCTAssertEqual(result.rows.map(\.title), ["Song A"])
+        XCTAssertTrue(result.semanticConfidence >= 0.80)
+    }
+
     func testVisualRowParserBuildsOrderedTrackRowsFromFakeOCR() {
         let observations = [
             ocr("Liked Songs", x: 0.10, y: 0.90),
@@ -888,6 +1153,37 @@ final class AgentCoreTests: XCTestCase {
         XCTAssertThrowsError(try runner.saveExtractionPreview(preview, for: task))
     }
 
+    func testSaveExtractionPreviewRejectsBlockedUnderstandingResult() async throws {
+        let root = try makeTempRoot()
+        let context = makeContext(root: root)
+        let runner = AgentRunner(context: context, llmPlanClient: nil)
+        let task = try await runner.prepare(prompt: "export first 10 Spotify liked songs to csv")
+        let preview = ExtractionPreview(
+            taskID: task.id,
+            requestedCount: 10,
+            rows: [],
+            warnings: ["Wrong region"],
+            sourceScreenshotPath: context.workspaceRoot.appendingPathComponent("proof.png"),
+            proposedOutputPath: context.outputRoot.appendingPathComponent("blocked.csv"),
+            understandingResult: VisualUnderstandingResult(
+                isTargetScreen: false,
+                targetRegion: nil,
+                semanticConfidence: 0.2,
+                ocrConfidence: 1.0,
+                rows: [],
+                rejectedOCR: ["Playlists"],
+                warnings: ["Wrong region"],
+                recommendedRetryAction: "Retry capture after focusing the song list.",
+                saveRecommendation: .blocked
+            ),
+            createdAt: Date(timeIntervalSince1970: 1)
+        )
+
+        XCTAssertThrowsError(try runner.saveExtractionPreview(preview, for: task)) { error in
+            XCTAssertTrue(error.localizedDescription.contains("Retry capture"))
+        }
+    }
+
     func testVisualExtractionRunProducesPreviewAndSaveCreatesCSVSummary() async throws {
         let root = try makeTempRoot()
         let libraryClient = RecordingSpotifyLibraryClient()
@@ -933,7 +1229,10 @@ final class AgentCoreTests: XCTestCase {
         spotifyLibraryClient: any SpotifyLibraryClient = RecordingSpotifyLibraryClient(),
         windowLocator: any WindowLocator = RecordingWindowLocator(),
         screenCaptureClient: any ScreenCaptureClient = RecordingScreenCaptureClient(),
-        ocrClient: any OCRClient = FakeOCRClient()
+        ocrClient: any OCRClient = FakeOCRClient(),
+        understandingConnector: any UnderstandingConnector = VisionOnlyUnderstandingConnector(),
+        permissionChecker: any MacPermissionChecker = FakeMacPermissionChecker(),
+        screenCapturePermissionProbe: any ScreenCapturePermissionProbe = FakeScreenCapturePermissionProbe()
     ) -> AgentContext {
         AgentContext(
             workspaceRoot: root.appendingPathComponent("workspace", isDirectory: true),
@@ -947,6 +1246,9 @@ final class AgentCoreTests: XCTestCase {
             windowLocator: windowLocator,
             screenCaptureClient: screenCaptureClient,
             ocrClient: ocrClient,
+            understandingConnector: understandingConnector,
+            permissionChecker: permissionChecker,
+            screenCapturePermissionProbe: screenCapturePermissionProbe,
             dateProvider: { Date(timeIntervalSince1970: 1_775_000_000) }
         )
     }
@@ -981,6 +1283,23 @@ final class AgentCoreTests: XCTestCase {
             confidence: confidence,
             boundingBox: CGRect(x: x, y: y, width: 0.18, height: 0.02)
         )
+    }
+}
+
+private struct FakeMacPermissionChecker: MacPermissionChecker {
+    var accessibilityTrusted = true
+    var screenCaptureTrusted = true
+}
+
+private struct FakeScreenCapturePermissionProbe: ScreenCapturePermissionProbe {
+    var result = ScreenCaptureProbeResult(
+        status: .passed,
+        message: "Fake screen capture probe passed.",
+        evidencePath: URL(fileURLWithPath: "/tmp/fake-screen-capture-probe.png")
+    )
+
+    func probe(workspaceRoot: URL) -> ScreenCaptureProbeResult {
+        result
     }
 }
 

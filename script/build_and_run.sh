@@ -28,7 +28,6 @@ build_app() {
     -scheme "$SCHEME" \
     -destination 'platform=macOS' \
     -derivedDataPath "$DERIVED_DATA" \
-    CODE_SIGNING_ALLOWED=NO \
     build
 }
 

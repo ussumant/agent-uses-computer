@@ -2,7 +2,7 @@
 
 ## One-Line Story
 
-Agent Uses Computer is a tiny macOS menu-bar app that turns natural-language requests into confidence-gated native actions: understand intent, prepare a dry run, ask for confirmation, execute, verify, and summarize the proof.
+Agent Uses Computer is a tiny macOS menu-bar app that turns natural-language requests into confidence-gated native actions: understand intent, prepare a safe plan in the background, auto-run when confidence is high, stop for missing details when needed, verify, and summarize the proof.
 
 ## Recommended Demo Path
 
@@ -26,8 +26,8 @@ Run this sequence:
 
 Each artifact-producing run should show:
 
-- Intent + Plan dry run before execution
-- explicit **Run** confirmation
+- Intent + Plan proof generated before execution
+- frictionless **Run** entry point, with automatic blocking for missing permissions, missing folders, weak confidence, or unsafe actions
 - Truth Strip stage checklist
 - Event Log
 - final Truth Card with verifier result and files
@@ -58,7 +58,11 @@ M5 adds the first visual extraction capability:
 
 M6 adds submission onboarding:
 
-- `Setup + Permissions`: first-launch preflight, macOS permission shortcuts, demo-data creation, and optional setup dismissal for returning users.
+- `Setup + Permissions`: first-launch preflight, Familiar-style permission repair, macOS Privacy shortcuts, request/wait/nudge states, real Screen Recording probe verification, demo-data creation, diagnostics copy, and optional setup dismissal for returning users.
+
+M7 adds a reusable understanding connector:
+
+- `UnderstandingConnector`: Apple Vision remains the OCR layer, while local Codex/Claude CLI connectors classify screenshot evidence, reject wrong-region Spotify text, and produce retry/save guidance. The connectors never execute native actions.
 
 ## Good Prompts
 
@@ -126,7 +130,7 @@ export first 10 Spotify liked songs to csv
 
 The safety model is allowlisted and confidence-gated.
 
-- Pressing Return only prepares a dry run.
+- Pressing Return runs the prompt. The app prepares and validates the plan in the background first, then auto-runs only when the plan is high-confidence and executable.
 - The user must click **Run** before execution.
 - Medium-confidence plans keep **Run** disabled until clarified.
 - Artifact recipes write only under `~/AgentUsesComputer/Outputs/`.
@@ -147,8 +151,8 @@ SwiftUI MenuBarExtra
   -> AgentRunner
   -> Recipe registry or PlanningPipeline
   -> IntentAnalysis + ExecutionPlan
-  -> PreparedTask dry run
-  -> user confirms Run
+  -> PreparedTask background plan
+  -> auto-run if high confidence; otherwise clarify/block
   -> native macOS action
   -> verifier or preview
   -> TaskEvent stream
@@ -190,14 +194,14 @@ xcodebuild -project app/AgentUsesComputer.xcodeproj -scheme AgentUsesComputer -d
 - DOCX conversion requires LibreOffice for real conversion.
 - Mock DOCX mode is clearly labeled as demo-only.
 - The generic lane opens safe targets only; it does not perform arbitrary app automation.
-- Spotify track-name search can run without developer credentials by using the local Spotify app search flow; exact URI resolution remains optional.
+- Spotify track-name search can run without developer credentials by using the local Spotify app search flow; exact URI resolution remains optional. Local search is blocked until Accessibility permission is granted.
 - Spotify Liked Songs CSV uses visible OCR, so it extracts what is currently visible and may require the user to scroll and rerun for more rows.
 - Reddit/web extraction and Safari multi-step browser control remain out of scope.
 
 ## Loom Checklist
 
 - Show setup/preflight and explain permissions are user-approved post-install.
-- Show dry run before execution and **Run** confirmation.
+- Show plan/proof before or during execution, while preserving a one-click **Run** path for high-confidence tasks.
 - Run the three assignment tasks and reveal artifacts.
 - Explain managed outputs, path policy, allowlisted actions, and verifier-backed completion.
 - End by mentioning bonus capability packs: dynamic file workflows, Spotify playback, and visual extraction.

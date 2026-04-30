@@ -120,6 +120,12 @@ public final class AgentRunner {
         guard preview.taskID == task.id else {
             throw AgentError.invalidPrompt("This preview does not belong to the prepared task.")
         }
+        guard preview.saveRecommendation != .blocked else {
+            throw AgentError.verificationFailed(
+                preview.understandingResult?.recommendedRetryAction
+                    ?? "The preview is blocked because the captured text does not look like valid Spotify liked-song rows."
+            )
+        }
 
         try context.ensureManagedDirectories()
         let output = try context.csvWriter.write(preview: preview, context: context)
@@ -134,6 +140,8 @@ public final class AgentRunner {
             prompt: task.prompt,
             inputs: task.inputSummary + [
                 "Rows saved: \(preview.rows.count)",
+                "Save recommendation: \(preview.saveRecommendation.rawValue)",
+                "Semantic confidence: \(preview.semanticConfidence.map { String(format: "%.0f%%", $0 * 100) } ?? "not available")",
                 "Screenshot proof: \(screenshot.path)"
             ],
             plannedOutputs: [preview.proposedOutputPath],
