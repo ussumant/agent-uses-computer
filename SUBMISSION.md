@@ -2,7 +2,7 @@
 
 ## One-Line Story
 
-Agent Uses Computer is a tiny macOS menu-bar app that turns natural-language requests into confidence-gated native actions: understand intent, prepare a safe plan in the background, auto-run when confidence is high, stop for missing details when needed, verify, and summarize the proof.
+Agent Uses Computer is a tiny macOS app with a full menu-bar panel and a floating command bar. It turns natural-language requests into confidence-gated native actions: understand intent, prepare a safe plan in the background, auto-run when confidence is high, stop for missing details when needed, verify, and summarize the proof.
 
 ## Recommended Demo Path
 
@@ -12,7 +12,7 @@ Start the app in demo mode so DOCX conversion uses the documented mock converter
 ./script/build_and_run.sh --demo-verify
 ```
 
-Then click the menu-bar sparkle icon.
+Then click the menu-bar sparkle icon. For the quick-command surface, press **Control+Space** after launch.
 
 Run this sequence:
 
@@ -28,6 +28,7 @@ Each artifact-producing run should show:
 
 - Intent + Plan proof generated before execution
 - frictionless **Run** entry point, with automatic blocking for missing permissions, missing folders, weak confidence, or unsafe actions
+- optional floating bar entry for quick commands, backed by the same shared model and verifier flow
 - Truth Strip stage checklist
 - Event Log
 - final Truth Card with verifier result and files
@@ -146,7 +147,7 @@ The safety model is allowlisted and confidence-gated.
 ## Architecture
 
 ```text
-SwiftUI MenuBarExtra
+SwiftUI MenuBarExtra or floating command bar
   -> AgentPanelModel
   -> AgentRunner
   -> Recipe registry or PlanningPipeline

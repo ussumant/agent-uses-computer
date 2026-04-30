@@ -1,6 +1,6 @@
 # agent-uses-computer
 
-Minimal macOS menu-bar agent for Project 1: it turns natural-language requests into confidence-gated, verified native actions.
+Minimal macOS agent for Project 1: it turns natural-language requests into confidence-gated, verified native actions from either the full menu-bar panel or a lightweight floating command bar.
 
 The assignment recipes remain deterministic and verifier-backed. M3 adds a hybrid planner for dynamic file workflows: existing recipes become high-confidence canned plans, vague file prompts become clarification plans with **Run** disabled, and safe multi-step file plans can be composed from an allowlisted action registry. M4 adds a scalable capability runtime with Spotify as the first media capability. M5 adds visual extraction for Spotify Liked Songs CSV. M7 adds a local CLI understanding connector: Apple Vision reads screenshots, Codex or Claude can classify the screen/rows, and deterministic app code still owns every action and file write. If `OPENAI_API_KEY` is present, the app can ask OpenAI for a structured file plan; otherwise it falls back to deterministic recognizers and local tests.
 
@@ -51,6 +51,7 @@ open Notes
 
 Submission polish:
 
+- **Two surfaces** keep the app fast and safe: the full panel owns setup, permissions, logs, previews, history, and proof; the floating bar is a quick command surface for high-confidence tasks.
 - **Intent + Plan Card** shows confidence, understood intent, missing slots, reasons, and the proposed steps.
 - **Truth Strip** shows recipe stages as a live checklist.
 - **Truth Card** summarizes prompt, recipe, inputs, verifier result, elapsed time, and artifacts.
@@ -80,6 +81,8 @@ For the smoothest assignment demo when LibreOffice is not installed, use demo mo
 ```
 
 The first launch shows **Setup + Permissions**. It runs Doctor automatically, explains which checks are required versus optional, offers shortcuts to macOS Privacy settings, and re-checks after you grant permissions. The gear button opens **Settings**, where you can manage permissions, outputs, connector readiness, and the readable-folder whitelist. This follows the same shape as Familiar's onboarding: silent check, explicit request CTA, open the exact Privacy pane, poll/recheck when you return, then nudge after macOS has not granted access.
+
+After launch, click the menu-bar sparkle icon for the full panel, or press **Control+Space** for the floating bar. If that global hotkey is already taken by another app, Agent Uses Computer logs the registration failure and the full panel still works normally.
 
 ## Requirements
 
@@ -161,7 +164,7 @@ Run the full submission check:
 
 ## App flow
 
-1. Click the menu-bar sparkle icon.
+1. Click the menu-bar sparkle icon for the full panel, or press **Control+Space** for the floating bar.
 2. Review **Setup + Permissions**. It runs Doctor automatically on first launch.
 3. Click **Demo Data** or **Demo** to create safe sample input folders.
 4. Enter a supported natural-language task.
@@ -170,6 +173,8 @@ Run the full submission check:
 7. If the task is missing a folder, permission, or confidence, execution stops and the panel asks only for the missing piece.
 8. Watch the Truth Strip and event log stream.
 9. Use the Truth Card reveal button after verification passes.
+
+The floating bar intentionally stays compact. It can submit commands, show understanding/running/done/refused states, and reveal verified artifacts. Setup, permission repair, visual extraction preview, CSV save, raw logs, and full run history stay in the full panel.
 
 For Spotify Liked Songs CSV extraction, **Run** stops at a preview card. Review the OCR rows and warnings, then click **Save CSV** to write and verify the CSV under `~/AgentUsesComputer/Outputs/`.
 
@@ -214,6 +219,7 @@ For the DOCX demo with placeholder files, launch the app in mock mode:
 - **Need to share diagnostics:** open **Settings** and click **Copy Diagnostics**. It copies permission-flow states and Doctor checks to the clipboard.
 - **Typed folder fails:** use a real readable folder path or grant Files and Folders access in System Settings.
 - **Folder not in whitelist:** open **Settings** > **Safety Whitelist**, click **Add Folder**, and run the prompt again.
+- **Floating bar hotkey does not appear:** Control+Space may already be registered by another app. Use the menu-bar sparkle icon for the full panel.
 - **Menu-bar popover disappears during a run:** click the persistent window button in the header before running long tasks.
 
 ## Project layout
@@ -227,7 +233,7 @@ cli/
 app/
   project.yml                 XcodeGen source of truth
   AgentUsesComputer.xcodeproj generated app project
-  AgentUsesComputer/          SwiftUI MenuBarExtra app
+  AgentUsesComputer/          SwiftUI MenuBarExtra app plus floating command bar
 
 docs/
   M1_ARCHITECTURE.md

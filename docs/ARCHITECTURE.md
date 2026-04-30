@@ -5,12 +5,12 @@
 The app has two layers:
 
 - `AgentCore` in `cli/`: deterministic recipes, hybrid planning, capability actions, native execution, safety policy, and verification.
-- `AgentUsesComputer` in `app/`: SwiftUI menu-bar panel that renders background plan details, progress events, and artifact reveal actions.
+- `AgentUsesComputer` in `app/`: SwiftUI menu-bar panel plus an optional floating command bar. Both share one `AgentPanelModel`; the full panel renders setup, permissions, logs, previews, history, and proof, while the floating bar handles quick command entry and compact progress.
 
 `AgentCore` is the truth source. The app never decides whether a task succeeded; it only displays `TaskEvent` values emitted by `AgentRunner`.
 
 ```text
-SwiftUI MenuBarExtra
+SwiftUI MenuBarExtra + floating command bar
   -> AgentPanelModel
   -> AgentRunner
   -> Recipe registry or PlanningPipeline
@@ -52,12 +52,13 @@ V1 now has explicit proof objects for the demo surface:
 - `TaskRunSummary` powers the final Truth Card and persisted run history.
 - `DoctorReport` makes preflight checks visible before the user records the demo.
 - `DemoDataSet` creates safe sample input folders under managed outputs.
+- `BarStateMachine` adapts the shared panel model into compact floating-bar states: idle, understanding, needs review, running, preview ready, done, and refused.
 
 ## Diagram Notes
 
 The diagram is intentionally simpler than the implementation. It highlights the V1 promise:
 
-- `Prompt` enters the menu-bar app.
+- `Prompt` enters either the full menu-bar panel or the floating bar.
 - `AgentRunner` prepares a deterministic plan.
 - If a deterministic recipe does not match, `PlanningPipeline` can prepare a dynamic file plan, Spotify media plan, Spotify visual extraction plan, or clarification task.
 - `PathPolicy` guards readable inputs and managed outputs.
