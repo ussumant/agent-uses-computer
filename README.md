@@ -2,6 +2,12 @@
 
 Minimal macOS agent for Project 1: it turns natural-language requests into verified native actions from either the full menu-bar panel or a lightweight floating command bar.
 
+## Demo video
+
+[![Watch the Agent Uses Computer demo](https://img.youtube.com/vi/RFBqdZLmyZw/maxresdefault.jpg)](https://www.youtube.com/watch?v=RFBqdZLmyZw)
+
+[Watch on YouTube](https://www.youtube.com/watch?v=RFBqdZLmyZw)
+
 ## Download the app
 
 **[Download AgentUsesComputer.dmg](https://github.com/ussumant/agent-uses-computer/releases/download/v0.1-demo/AgentUsesComputer.dmg)**
