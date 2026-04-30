@@ -67,8 +67,8 @@ public struct PathPolicy {
     public func folderCandidate(in prompt: String) -> String? {
         let natural = prompt.lowercased()
         let patterns = [
-            #"(?i)\bin\s+("[^"]+"|'[^']+'|[~\/][^\n]+?)(?=\s+(and|then|into|to)\b|\s*$)"#,
-            #"(?i)\bfrom\s+("[^"]+"|'[^']+'|[~\/][^\n]+?)(?=\s+(and|then|into|to)\b|\s*$)"#
+            #"(?i)\bin\s+("[^"]+"|'[^']+'|[~\/][^\n]+?)(?=\s+(and|then|into|to|as|with|for)\b|\s*$)"#,
+            #"(?i)\bfrom\s+("[^"]+"|'[^']+'|[~\/][^\n]+?)(?=\s+(and|then|into|to|as|with|for)\b|\s*$)"#
         ]
 
         for pattern in patterns {

@@ -33,6 +33,7 @@ public struct AgentContext {
         let home = FileManager.default.homeDirectoryForCurrentUser
         let root = home.appendingPathComponent("AgentUsesComputer", isDirectory: true)
         let mockDocuments = ProcessInfo.processInfo.environment["AGENT_USES_COMPUTER_MOCK_DOC_CONVERSION"] == "1"
+            || ProcessInfo.processInfo.arguments.contains("--demo-mode")
 
         return AgentContext(
             workspaceRoot: root.appendingPathComponent("workspace", isDirectory: true),

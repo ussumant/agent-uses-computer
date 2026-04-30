@@ -2,6 +2,7 @@
 set -euo pipefail
 
 MODE="${1:-run}"
+DEMO_MODE=0
 APP_NAME="AgentUsesComputer"
 PROJECT="app/AgentUsesComputer.xcodeproj"
 SCHEME="AgentUsesComputer"
@@ -13,7 +14,7 @@ ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT_DIR"
 
 usage() {
-  echo "usage: $0 [run|--debug|--logs|--telemetry|--verify]" >&2
+  echo "usage: $0 [run|--demo|--debug|--logs|--telemetry|--verify|--demo-verify]" >&2
 }
 
 stop_app() {
@@ -32,7 +33,11 @@ build_app() {
 }
 
 open_app() {
-  /usr/bin/open -n "$BUNDLE_PATH"
+  if [[ "$DEMO_MODE" == "1" ]]; then
+    /usr/bin/open -n "$BUNDLE_PATH" --args --demo-mode
+  else
+    /usr/bin/open -n "$BUNDLE_PATH"
+  fi
 }
 
 stop_app
@@ -40,6 +45,10 @@ build_app
 
 case "$MODE" in
   run)
+    open_app
+    ;;
+  --demo|demo)
+    DEMO_MODE=1
     open_app
     ;;
   --debug|debug)
@@ -58,6 +67,13 @@ case "$MODE" in
     sleep 2
     pgrep -x "$APP_NAME" >/dev/null
     echo "$APP_NAME is running."
+    ;;
+  --demo-verify|demo-verify)
+    DEMO_MODE=1
+    open_app
+    sleep 2
+    pgrep -x "$APP_NAME" >/dev/null
+    echo "$APP_NAME is running in demo mode."
     ;;
   *)
     usage

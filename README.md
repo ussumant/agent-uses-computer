@@ -8,12 +8,18 @@ V1 is deliberately deterministic. It does not wrap Claude Code, Codex, voice, or
 
 ## What V1 does
 
-Supported prompts:
+Supported prompt shapes:
 
 ```text
 find the 3 largest files in ~/Downloads and zip them
+zip the biggest files from downloads
+compress the huge files in ~/Desktop
 convert all .docx to .pdf in ~/Desktop/docs
+turn the docs on Desktop into PDFs
+pdf the Word files in ~/Documents
 open Hacker News, grab the top 5 headlines, save to a Markdown file
+make a markdown digest of HN
+save the HN front page to markdown
 ```
 
 Recipes:
@@ -60,7 +66,7 @@ brew install --cask libreoffice
 For a demo-only document-conversion mock, launch the app with:
 
 ```bash
-AGENT_USES_COMPUTER_MOCK_DOC_CONVERSION=1 open /path/to/AgentUsesComputer.app
+./script/build_and_run.sh --demo
 ```
 
 ## Build and test
@@ -89,6 +95,12 @@ Build and launch the current app in one step:
 
 ```bash
 ./script/build_and_run.sh --verify
+```
+
+Build and launch in demo mode with mock DOCX conversion:
+
+```bash
+./script/build_and_run.sh --demo-verify
 ```
 
 ## App flow
@@ -128,7 +140,7 @@ open Hacker News, grab the top 5 headlines, save to a Markdown file
 For the DOCX demo with placeholder files, launch the app in mock mode:
 
 ```bash
-AGENT_USES_COMPUTER_MOCK_DOC_CONVERSION=1 open /path/to/AgentUsesComputer.app
+./script/build_and_run.sh --demo
 ```
 
 ## Project layout

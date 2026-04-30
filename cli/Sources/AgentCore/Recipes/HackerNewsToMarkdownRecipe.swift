@@ -9,9 +9,11 @@ public struct HackerNewsToMarkdownRecipe: Recipe {
         examples: [
             "open Hacker News, grab the top 5 headlines, save to a Markdown file",
             "grab hacker news top stories",
-            "make a markdown digest of HN"
+            "make a markdown digest of HN",
+            "save the HN front page to markdown",
+            "get five hackernews links"
         ],
-        intentKeywords: ["hacker news", "hn", "headline", "headlines", "markdown", ".md", "top stories", "digest"],
+        intentKeywords: ["hacker news", "hackernews", "hn", "headline", "headlines", "markdown", ".md", "top stories", "digest", "front page"],
         missingParameterMessage: "Mention Hacker News or HN. Markdown output is the default for this recipe."
     )
 
@@ -19,8 +21,8 @@ public struct HackerNewsToMarkdownRecipe: Recipe {
 
     public func prepare(prompt: String, context: AgentContext) throws -> PreparedTask? {
         let lowercased = prompt.lowercased()
-        let mentionsHN = lowercased.contains("hacker news") || lowercased.contains("hn")
-        let outputIntent = PromptParsing.containsAny(["headline", "headlines", "story", "stories", "top", "markdown", ".md", "digest", "save", "grab", "fetch", "open"], in: prompt)
+        let mentionsHN = lowercased.contains("hacker news") || lowercased.contains("hackernews") || lowercased.contains("hn")
+        let outputIntent = PromptParsing.containsAny(["headline", "headlines", "story", "stories", "link", "links", "front page", "top", "markdown", ".md", "digest", "save", "grab", "get", "fetch", "open"], in: prompt)
         guard mentionsHN, outputIntent else {
             return nil
         }

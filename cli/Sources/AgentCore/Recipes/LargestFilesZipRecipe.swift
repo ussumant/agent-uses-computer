@@ -9,17 +9,19 @@ public struct LargestFilesZipRecipe: Recipe {
         examples: [
             "find the 3 largest files in ~/Downloads and zip them",
             "find the largest files in my Downloads folder",
-            "zip the biggest files from downloads"
+            "zip the biggest files from downloads",
+            "compress the huge files in ~/Desktop",
+            "archive the top three space hogs from documents"
         ],
-        intentKeywords: ["largest", "biggest", "heaviest", "large", "file", "files", "zip", "archive", "compress", "downloads", "folder"],
+        intentKeywords: ["largest", "biggest", "heaviest", "large", "huge", "massive", "space hog", "file", "files", "zip", "archive", "compress", "downloads", "folder"],
         missingParameterMessage: "Include a readable folder hint, like `downloads`, `desktop`, or `in ~/Downloads`."
     )
 
     public init() {}
 
     public func prepare(prompt: String, context: AgentContext) throws -> PreparedTask? {
-        let sizeIntent = PromptParsing.containsAny(["largest", "biggest", "heaviest", "large", "huge", "big"], in: prompt)
-        let fileIntent = PromptParsing.containsAny(["file", "files", "stuff", "items"], in: prompt)
+        let sizeIntent = PromptParsing.containsAny(["largest", "biggest", "heaviest", "heavy", "large", "huge", "big", "massive", "fattest", "space hog", "space hogs"], in: prompt)
+        let fileIntent = PromptParsing.containsAny(["file", "files", "stuff", "items", "downloads", "documents", "docs"], in: prompt)
         let archiveIntent = PromptParsing.containsAny(["zip", "archive", "compress"], in: prompt)
         let folderToken = context.pathPolicy.folderCandidate(in: prompt)
 

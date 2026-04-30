@@ -228,6 +228,47 @@ final class AgentCoreTests: XCTestCase {
         }
     }
 
+    func testSubmissionPromptVariantsRouteToExpectedRecipes() async throws {
+        let root = try makeTempRoot()
+        let files = root.appendingPathComponent("Files", isDirectory: true)
+        let docs = root.appendingPathComponent("Docs", isDirectory: true)
+        try FileManager.default.createDirectory(at: files, withIntermediateDirectories: true)
+        try FileManager.default.createDirectory(at: docs, withIntermediateDirectories: true)
+        try writeBytes(count: 10, to: files.appendingPathComponent("tiny.txt"))
+        try writeBytes(count: 20, to: files.appendingPathComponent("small.txt"))
+        try writeBytes(count: 30, to: files.appendingPathComponent("medium.txt"))
+        try writeBytes(count: 40, to: files.appendingPathComponent("large.txt"))
+        try Data("fake-docx".utf8).write(to: docs.appendingPathComponent("one.docx"))
+
+        let runner = AgentRunner(context: makeContext(root: root))
+        let variants: [(String, String)] = [
+            ("zip the biggest files from \(files.path)", "LargestFilesZip"),
+            ("compress huge stuff in \(files.path)", "LargestFilesZip"),
+            ("archive the top three space hogs from \(files.path)", "LargestFilesZip"),
+            ("find heavy items in \(files.path)", "LargestFilesZip"),
+            ("show me the fattest files in \(files.path)", "LargestFilesZip"),
+            ("turn the docs in \(docs.path) into PDFs", "DocxToPdf"),
+            ("pdf the word files in \(docs.path)", "DocxToPdf"),
+            ("export the docs in \(docs.path) as PDFs", "DocxToPdf"),
+            ("make pdfs from docx files in \(docs.path)", "DocxToPdf"),
+            ("convert word documents from \(docs.path) to pdf", "DocxToPdf"),
+            ("make a markdown digest of HN", "HackerNewsToMarkdown"),
+            ("save the HN front page to markdown", "HackerNewsToMarkdown"),
+            ("get five hackernews links", "HackerNewsToMarkdown"),
+            ("hn top stories", "HackerNewsToMarkdown"),
+            ("open hacker news", "HackerNewsToMarkdown"),
+            ("open outputs folder", "GenericMacAction"),
+            ("open https://example.com", "GenericMacAction"),
+            ("search the web for swift menu bar app", "GenericMacAction"),
+            ("open Notes", "GenericMacAction")
+        ]
+
+        for (prompt, expectedRecipe) in variants {
+            let task = try await runner.prepare(prompt: prompt)
+            XCTAssertEqual(task.recipeName, expectedRecipe, "Prompt failed: \(prompt)")
+        }
+    }
+
     func testNearMissPromptReturnsHelpfulGuidance() async throws {
         let root = try makeTempRoot()
         let runner = AgentRunner(context: makeContext(root: root))

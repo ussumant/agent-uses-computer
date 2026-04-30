@@ -38,6 +38,10 @@ final class AgentPanelModel: ObservableObject {
         events.last(where: { $0.kind == .completed })?.artifactPaths ?? []
     }
 
+    var isDemoMode: Bool {
+        context.docConverter.modeDescription.localizedCaseInsensitiveContains("mock")
+    }
+
     func prepare() {
         guard canPrepare else { return }
         isPreparing = true

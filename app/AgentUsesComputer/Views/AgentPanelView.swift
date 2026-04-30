@@ -16,7 +16,7 @@ struct AgentPanelView: View {
                 }
 
                 if let errorMessage = model.errorMessage {
-                    StatusBanner(message: errorMessage, systemImage: "exclamationmark.triangle.fill")
+                    StatusBanner(message: errorMessage)
                 }
 
                 if let doctorReport = model.doctorReport {
@@ -58,8 +58,18 @@ struct AgentPanelView: View {
     private var header: some View {
         HStack {
             VStack(alignment: .leading, spacing: 2) {
-                Text("Agent Uses Computer")
-                    .font(.headline)
+                HStack(spacing: 8) {
+                    Text("Agent Uses Computer")
+                        .font(.headline)
+                    if model.isDemoMode {
+                        Text("Demo Mode")
+                            .font(.caption2.weight(.semibold))
+                            .foregroundStyle(.blue)
+                            .padding(.horizontal, 7)
+                            .padding(.vertical, 2)
+                            .background(.blue.opacity(0.12), in: Capsule())
+                    }
+                }
                 Text("Prepare, confirm, execute, verify.")
                     .font(.caption)
                     .foregroundStyle(.secondary)
@@ -353,57 +363,83 @@ private struct TruthCardView: View {
     let reveal: (URL) -> Void
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            HStack {
-                Label(
-                    summary.succeeded ? "Verified Complete" : "Needs Attention",
-                    systemImage: summary.succeeded ? "checkmark.seal.fill" : "xmark.octagon.fill"
-                )
-                .font(.subheadline.weight(.semibold))
-                .foregroundStyle(summary.succeeded ? .green : .red)
+        let outputs = summary.artifactPaths.isEmpty ? summary.plannedOutputs : summary.artifactPaths
+
+        VStack(alignment: .leading, spacing: 12) {
+            HStack(alignment: .center, spacing: 12) {
+                Image(systemName: summary.succeeded ? "checkmark.seal.fill" : "xmark.octagon.fill")
+                    .font(.system(size: 30, weight: .semibold))
+                    .foregroundStyle(summary.succeeded ? .green : .red)
+
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(summary.succeeded ? "Verified Complete" : "Needs Attention")
+                        .font(.title3.weight(.semibold))
+                    Text(summary.verifierMessage)
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .lineLimit(2)
+                        .textSelection(.enabled)
+                }
 
                 Spacer()
 
-                Text(String(format: "%.1fs", summary.elapsedSeconds))
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
+                VStack(alignment: .trailing, spacing: 2) {
+                    Text(String(format: "%.1fs", summary.elapsedSeconds))
+                        .font(.title3.weight(.semibold))
+                    Text(outputs.count == 1 ? "1 file" : "\(outputs.count) files")
+                        .font(.caption2)
+                        .foregroundStyle(.secondary)
+                }
             }
 
             SummaryLine(title: "Recipe", value: summary.recipeName)
             SummaryLine(title: "Prompt", value: summary.prompt)
             SummarySection(title: "Inputs", items: summary.inputs)
-            SummarySection(title: "Verifier", items: [summary.verifierMessage])
 
             if let errorMessage = summary.errorMessage {
                 SummarySection(title: "Error", items: [errorMessage])
             }
 
-            let outputs = summary.artifactPaths.isEmpty ? summary.plannedOutputs : summary.artifactPaths
             if !outputs.isEmpty {
                 Text("Files")
                     .font(.caption.weight(.semibold))
                     .foregroundStyle(.secondary)
 
                 ForEach(outputs, id: \.path) { artifact in
-                    HStack {
-                        Text(artifact.lastPathComponent)
-                            .font(.caption)
-                            .lineLimit(1)
+                    HStack(spacing: 8) {
+                        Image(systemName: "doc")
+                            .foregroundStyle(.secondary)
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(artifact.lastPathComponent)
+                                .font(.caption.weight(.semibold))
+                                .lineLimit(1)
+                            Text(artifact.deletingLastPathComponent().path)
+                                .font(.caption2)
+                                .foregroundStyle(.secondary)
+                                .lineLimit(1)
+                                .textSelection(.enabled)
+                        }
                         Spacer()
                         Button(action: { reveal(artifact) }) {
-                            Image(systemName: "magnifyingglass")
+                            Label("Reveal", systemImage: "magnifyingglass")
                         }
                         .buttonStyle(.borderless)
                         .help("Reveal in Finder")
                     }
+                    .padding(8)
+                    .background(.black.opacity(0.04), in: RoundedRectangle(cornerRadius: 6))
                 }
+            } else {
+                Label("No files written", systemImage: "hand.raised")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
             }
         }
-        .padding(12)
-        .background(.green.opacity(summary.succeeded ? 0.08 : 0.0), in: RoundedRectangle(cornerRadius: 8))
+        .padding(14)
+        .background(summary.succeeded ? .green.opacity(0.10) : .red.opacity(0.06), in: RoundedRectangle(cornerRadius: 8))
         .overlay {
             RoundedRectangle(cornerRadius: 8)
-                .stroke(summary.succeeded ? .green.opacity(0.25) : .red.opacity(0.25))
+                .stroke(summary.succeeded ? .green.opacity(0.35) : .red.opacity(0.30))
         }
     }
 }
@@ -562,14 +598,19 @@ private struct SummaryLine: View {
 
 private struct StatusBanner: View {
     let message: String
-    let systemImage: String
+
+    private var isClarification: Bool {
+        message.localizedCaseInsensitiveContains("need a folder")
+            || message.localizedCaseInsensitiveContains("try:")
+            || message.localizedCaseInsensitiveContains("include a readable folder")
+    }
 
     var body: some View {
-        Label(message, systemImage: systemImage)
+        Label(message, systemImage: isClarification ? "questionmark.circle.fill" : "exclamationmark.triangle.fill")
             .font(.caption)
-            .foregroundStyle(.red)
+            .foregroundStyle(isClarification ? .orange : .red)
             .padding(10)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(.red.opacity(0.08), in: RoundedRectangle(cornerRadius: 8))
+            .background((isClarification ? Color.orange : Color.red).opacity(0.08), in: RoundedRectangle(cornerRadius: 8))
     }
 }

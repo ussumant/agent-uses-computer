@@ -9,20 +9,23 @@ public struct DocxToPdfRecipe: Recipe {
         examples: [
             "convert all .docx to .pdf in ~/Desktop/docs",
             "turn my Word docs on Desktop into PDFs",
-            "make PDFs from docx files in documents"
+            "make PDFs from docx files in documents",
+            "pdf the Word files in ~/Documents",
+            "export the docs on my Desktop as PDFs"
         ],
-        intentKeywords: ["convert", "turn", "make", "export", "docx", ".docx", "pdf", ".pdf", "word", "document", "documents", "docs"],
+        intentKeywords: ["convert", "turn", "make", "export", "docx", ".docx", "pdf", ".pdf", "word", "document", "documents", "docs", "word files"],
         missingParameterMessage: "Mention Word/DOCX, PDF, and a readable folder hint like `desktop` or `in ~/Desktop/docs`."
     )
 
     public init() {}
 
     public func prepare(prompt: String, context: AgentContext) throws -> PreparedTask? {
-        let actionIntent = PromptParsing.containsAny(["convert", "turn", "make", "export", "create", "save"], in: prompt)
-        let sourceIntent = PromptParsing.containsAny(["docx", ".docx", "word doc", "word docs", "word document", "word documents", "documents", "docs"], in: prompt)
+        let actionIntent = PromptParsing.containsAny(["convert", "turn", "make", "export", "create", "save", "render", "generate"], in: prompt)
+        let sourceIntent = PromptParsing.containsAny(["docx", ".docx", "word", "word file", "word files", "word doc", "word docs", "word document", "word documents", "document", "documents", "doc", "docs"], in: prompt)
         let pdfIntent = PromptParsing.containsAny(["pdf", ".pdf", "pdfs"], in: prompt)
+        let sourceScore = PromptParsing.matchCount(["docx", ".docx", "word", "document", "documents", "doc", "docs"], in: prompt)
 
-        guard pdfIntent, sourceIntent, actionIntent || PromptParsing.matchCount(["docx", ".docx", "word", "documents", "docs"], in: prompt) > 0 else {
+        guard pdfIntent, sourceIntent, actionIntent || sourceScore > 0 else {
             return nil
         }
 
