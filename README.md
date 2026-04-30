@@ -6,7 +6,7 @@ The submission path focuses on the three assignment tasks: zip the largest files
 
 It does not allow Claude Code, Codex, arbitrary shell commands, or open-ended GUI computer use to execute Mac actions. The app prepares and validates an Intent + Plan in the background, auto-runs high-confidence safe plans, writes only to a managed output folder, and verifies artifacts before calling tasks complete.
 
-![Agent Uses Computer V1 architecture](docs/images/agent-uses-computer-v1-excalidraw.png)
+![Agent Uses Computer current architecture and capability future](docs/images/current-to-capability-future-architecture.png)
 
 ## Task flow example
 
@@ -196,6 +196,14 @@ Run the full submission check:
 ```bash
 ./script/verify_submission.sh
 ```
+
+Package a local DMG:
+
+```bash
+./script/package_dmg.sh
+```
+
+This creates `dist/AgentUsesComputer.dmg`, containing `auc.app` and an Applications shortcut. The DMG is a generated release artifact, so it is ignored by Git and should be shared through a GitHub Release rather than committed to the repository. The app is signed to run locally, not Apple-notarized; on another Mac, use right-click **Open** if Gatekeeper blocks the first launch.
 
 ## App flow
 
