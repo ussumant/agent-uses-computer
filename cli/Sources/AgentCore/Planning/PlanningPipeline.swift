@@ -10,17 +10,38 @@ public final class PlanningPipeline {
     private let actionRegistry: ActionRegistry
     private let capabilityRegistry: CapabilityRegistry
     private let llmClient: (any LLMPlanClient)?
+    private let promptUnderstanding: PromptUnderstanding
 
     public init(
         context: AgentContext,
         actionRegistry: ActionRegistry = ActionRegistry(),
         capabilityRegistry: CapabilityRegistry = CapabilityRegistry(),
-        llmClient: (any LLMPlanClient)? = OpenAIPlanClient.fromEnvironment()
+        llmClient: (any LLMPlanClient)? = nil
     ) {
         self.context = context
         self.actionRegistry = actionRegistry
         self.capabilityRegistry = capabilityRegistry
         self.llmClient = llmClient
+        self.promptUnderstanding = PromptUnderstanding(context: context)
+    }
+
+    public func preflightClarificationIfNeeded(for prompt: String) -> PreparedTask? {
+        let understanding = promptUnderstanding.analyze(prompt: prompt)
+        guard let request = understanding.clarificationRequest else {
+            return nil
+        }
+
+        return clarificationTask(
+            prompt: prompt,
+            normalizedIntent: understanding.normalizedIntent ?? "File workflow needs clarification",
+            missingSlots: request.missingSlots,
+            reasons: understanding.reasons,
+            confidence: understanding.confidence,
+            riskLevel: .medium,
+            recommendedAction: .clarify,
+            executionPlan: nil,
+            clarificationRequest: request
+        )
     }
 
     public func prepare(prompt: String) async throws -> PreparedTask? {
@@ -835,40 +856,21 @@ public final class PlanningPipeline {
     }
 
     private func clarificationTaskIfNeeded(for prompt: String) -> PreparedTask? {
-        let fileWorkflowIntent = PromptParsing.containsAny(
-            ["file", "files", "folder", "zip", "archive", "compress", "pdf", "docx", "summarize", "summary", "extension", "large", "over"],
-            in: prompt
-        )
-        guard fileWorkflowIntent else {
-            return nil
-        }
-
-        var missingSlots: [String] = []
-        if context.pathPolicy.folderCandidate(in: prompt) == nil {
-            missingSlots.append("folderPath")
-        }
-
-        let hasAction = PromptParsing.containsAny(
-            ["zip", "archive", "compress", "summarize", "summary", "convert", "write", "find", "list"],
-            in: prompt
-        )
-        if !hasAction {
-            missingSlots.append("action")
-        }
-
-        guard !missingSlots.isEmpty else {
+        let understanding = promptUnderstanding.analyze(prompt: prompt)
+        guard let request = understanding.clarificationRequest else {
             return nil
         }
 
         return clarificationTask(
             prompt: prompt,
-            normalizedIntent: "File workflow needs clarification",
-            missingSlots: missingSlots,
-            reasons: ["The prompt looks like a file workflow, but required slots are missing."],
-            confidence: 0.72,
+            normalizedIntent: understanding.normalizedIntent ?? "File workflow needs clarification",
+            missingSlots: request.missingSlots,
+            reasons: understanding.reasons,
+            confidence: understanding.confidence,
             riskLevel: .medium,
             recommendedAction: .clarify,
-            executionPlan: nil
+            executionPlan: nil,
+            clarificationRequest: request
         )
     }
 
@@ -880,7 +882,8 @@ public final class PlanningPipeline {
         confidence: Double,
         riskLevel: IntentRiskLevel,
         recommendedAction: IntentRecommendedAction,
-        executionPlan: ExecutionPlan?
+        executionPlan: ExecutionPlan?,
+        clarificationRequest: ClarificationRequest? = nil
     ) -> PreparedTask {
         let intent = IntentAnalysis(
             originalPrompt: prompt,
@@ -903,21 +906,30 @@ public final class PlanningPipeline {
         )
 
         let missing = missingSlots.isEmpty ? ["No specific missing fields reported."] : missingSlots
+        let dryRunSummary = clarificationRequest.map { request in
+            [
+                "I understood: \(normalizedIntent)",
+                request.message,
+                "Options: \(request.options.map(\.label).joined(separator: ", "))"
+            ]
+        } ?? [
+            "I understood: \(normalizedIntent)",
+            "Missing: \(missing.joined(separator: ", "))"
+        ]
+
         return PreparedTask(
             recipeName: Self.clarificationRecipeName,
             prompt: prompt,
             inputSummary: ["Prompt: \(prompt)"],
             outputPaths: [],
-            dryRunSummary: [
-                "I understood: \(normalizedIntent)",
-                "Missing: \(missing.joined(separator: ", "))"
-            ],
+            dryRunSummary: dryRunSummary,
             safetyWarnings: ["Run is disabled until the plan is high-confidence and fully specified."],
             stageLabels: [],
             metadata: ["missingSlots": PromptParsing.metadataList(missingSlots)],
             createdAt: context.dateProvider(),
             intentAnalysis: intent,
-            executionPlan: plan
+            executionPlan: plan,
+            clarificationRequest: clarificationRequest
         )
     }
 

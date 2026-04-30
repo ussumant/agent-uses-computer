@@ -350,12 +350,43 @@ final class AgentPanelModel: ObservableObject {
         extractionPreview = nil
     }
 
+    func applyClarification(_ option: ClarificationOption) {
+        switch option.kind {
+        case .appendToPrompt:
+            guard let appendText = option.appendText, !appendText.isEmpty else { return }
+            applyClarificationText(appendText)
+        case .chooseFolder:
+            chooseFolderForClarification()
+        }
+    }
+
     func applyClarification(_ clarification: String) {
+        applyClarificationText(clarification)
+    }
+
+    private func applyClarificationText(_ clarification: String) {
         let trimmedPrompt = prompt.trimmingCharacters(in: .whitespacesAndNewlines)
         prompt = [trimmedPrompt, clarification]
             .filter { !$0.isEmpty }
             .joined(separator: " ")
         submitPrompt()
+    }
+
+    private func chooseFolderForClarification() {
+        let panel = NSOpenPanel()
+        panel.title = "Choose Folder"
+        panel.prompt = "Use Folder"
+        panel.message = "Choose the folder this command should read."
+        panel.canChooseFiles = false
+        panel.canChooseDirectories = true
+        panel.allowsMultipleSelection = false
+        panel.canCreateDirectories = false
+
+        guard panel.runModal() == .OK, let url = panel.url else {
+            return
+        }
+
+        applyClarificationText("in \"\(url.standardizedFileURL.path)\"")
     }
 
     func reveal(_ url: URL) {

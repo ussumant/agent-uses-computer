@@ -8,7 +8,7 @@ public final class AgentRunner {
     public init(
         recipes: [any Recipe]? = nil,
         context: AgentContext = .live(),
-        llmPlanClient: (any LLMPlanClient)? = OpenAIPlanClient.fromEnvironment()
+        llmPlanClient: (any LLMPlanClient)? = nil
     ) {
         self.recipes = recipes ?? [
             LargestFilesZipRecipe(),
@@ -36,6 +36,10 @@ public final class AgentRunner {
         }
 
         try context.ensureManagedDirectories()
+
+        if let clarification = planningPipeline.preflightClarificationIfNeeded(for: trimmedPrompt) {
+            return clarification
+        }
 
         for recipe in recipes {
             if let task = try recipe.prepare(prompt: trimmedPrompt, context: context) {

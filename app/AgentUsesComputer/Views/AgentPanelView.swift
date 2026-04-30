@@ -838,7 +838,7 @@ private struct SetupChecklist: View {
 private struct IntentPlanCard: View {
     let task: PreparedTask
     let runAction: () -> Void
-    let clarifyAction: (String) -> Void
+    let clarifyAction: (ClarificationOption) -> Void
     let canRun: Bool
 
     var body: some View {
@@ -860,9 +860,15 @@ private struct IntentPlanCard: View {
             if let intent = task.intentAnalysis {
                 SummaryLine(title: "Understood", value: intent.normalizedIntent)
 
-                if !intent.missingSlots.isEmpty {
-                    SummarySection(title: "Needs", items: intent.missingSlots)
-                    ClarificationChips(missingSlots: intent.missingSlots, apply: clarifyAction)
+                if let request = task.clarificationRequest {
+                    SummaryLine(title: "Needs", value: request.title)
+                    Text(request.message)
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                    ClarificationChips(request: request, apply: clarifyAction)
+                } else if !intent.missingSlots.isEmpty {
+                    SummarySection(title: "Needs", items: intent.missingSlots.map(humanMissingSlotLabel))
                 }
 
                 if !intent.reasons.isEmpty {
@@ -926,6 +932,27 @@ private struct IntentPlanCard: View {
                 .stroke(DesignTokens.Colors.borderSubtle)
         }
     }
+
+    private func humanMissingSlotLabel(_ slot: String) -> String {
+        switch slot {
+        case "trackQuery":
+            return "a song name"
+        case "folderPath", "folder", "path":
+            return "a folder"
+        case "count":
+            return "how many items"
+        case "app":
+            return "an app"
+        case "Computer Use permission":
+            return "Computer Use permission"
+        default:
+            return slot.replacingOccurrences(
+                of: "([a-z0-9])([A-Z])",
+                with: "$1 $2",
+                options: .regularExpression
+            ).lowercased()
+        }
+    }
 }
 
 private struct ConfidenceBadge: View {
@@ -954,36 +981,57 @@ private struct ConfidenceBadge: View {
 }
 
 private struct ClarificationChips: View {
-    let missingSlots: [String]
-    let apply: (String) -> Void
+    let request: ClarificationRequest
+    let apply: (ClarificationOption) -> Void
 
     var body: some View {
-        if !buttons.isEmpty {
-            HStack(spacing: 8) {
-                ForEach(buttons, id: \.label) { button in
-                    Button(button.label) {
-                        apply(button.appendText)
+        if !request.options.isEmpty {
+            VStack(alignment: .leading, spacing: 6) {
+                Text("Choose one")
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(.secondary)
+                LazyVGrid(columns: [GridItem(.adaptive(minimum: 120), spacing: 8)], alignment: .leading, spacing: 8) {
+                    ForEach(request.options) { option in
+                        Button {
+                            apply(option)
+                        } label: {
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(option.label)
+                                    .font(.caption.weight(.semibold))
+                                    .lineLimit(1)
+                                if !option.detail.isEmpty {
+                                    Text(shortPath(option.detail))
+                                        .font(.caption2)
+                                        .foregroundStyle(.secondary)
+                                        .lineLimit(1)
+                                }
+                            }
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                        }
+                        .buttonStyle(.plain)
+                        .padding(.horizontal, 9)
+                        .padding(.vertical, 7)
+                        .background(DesignTokens.Colors.backgroundSurface.opacity(0.65), in: RoundedRectangle(cornerRadius: 7))
+                        .overlay {
+                            RoundedRectangle(cornerRadius: 7)
+                                .stroke(DesignTokens.Colors.borderSubtle)
+                        }
+                        .help(option.detail.isEmpty ? option.label : option.detail)
                     }
                 }
             }
-            .font(.caption)
-            .buttonStyle(.borderless)
         }
     }
 
-    private var buttons: [(label: String, appendText: String)] {
-        let normalized = Set(missingSlots.map { $0.lowercased() })
-        if normalized.contains("folderpath") {
-            return [
-                ("Use Downloads", "in ~/Downloads"),
-                ("Use Desktop", "in ~/Desktop"),
-                ("Use Documents", "in ~/Documents")
-            ]
+    private func shortPath(_ path: String) -> String {
+        let home = FileManager.default.homeDirectoryForCurrentUser.standardizedFileURL.path
+        if path == home {
+            return "~"
         }
-        if normalized.contains("app") {
-            return [("Use Spotify", "on Spotify")]
+        if path.hasPrefix(home + "/") {
+            return "~/" + String(path.dropFirst(home.count + 1))
         }
-        return []
+        return path
     }
 }
 

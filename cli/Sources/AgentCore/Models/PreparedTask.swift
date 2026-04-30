@@ -13,6 +13,7 @@ public struct PreparedTask: Identifiable, Equatable {
     public let createdAt: Date
     public let intentAnalysis: IntentAnalysis?
     public let executionPlan: ExecutionPlan?
+    public let clarificationRequest: ClarificationRequest?
 
     public init(
         id: UUID = UUID(),
@@ -26,7 +27,8 @@ public struct PreparedTask: Identifiable, Equatable {
         metadata: [String: String],
         createdAt: Date,
         intentAnalysis: IntentAnalysis? = nil,
-        executionPlan: ExecutionPlan? = nil
+        executionPlan: ExecutionPlan? = nil,
+        clarificationRequest: ClarificationRequest? = nil
     ) {
         self.id = id
         self.recipeName = recipeName
@@ -40,6 +42,7 @@ public struct PreparedTask: Identifiable, Equatable {
         self.createdAt = createdAt
         self.intentAnalysis = intentAnalysis
         self.executionPlan = executionPlan
+        self.clarificationRequest = clarificationRequest
     }
 
     public var isExecutable: Bool {
@@ -69,7 +72,8 @@ public struct PreparedTask: Identifiable, Equatable {
             metadata: metadata,
             createdAt: createdAt,
             intentAnalysis: intentAnalysis,
-            executionPlan: executionPlan
+            executionPlan: executionPlan,
+            clarificationRequest: clarificationRequest
         )
     }
 }

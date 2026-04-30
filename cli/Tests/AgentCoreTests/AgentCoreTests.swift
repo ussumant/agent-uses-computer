@@ -126,6 +126,48 @@ final class AgentCoreTests: XCTestCase {
         )
     }
 
+    func testFolderSlotResolverPrefersSpecificDesktopSubfolder() throws {
+        let root = try makeTempRoot()
+        let desktop = root.appendingPathComponent("Desktop", isDirectory: true)
+        let documents = root.appendingPathComponent("Documents", isDirectory: true)
+        let downloads = root.appendingPathComponent("Downloads", isDirectory: true)
+        let cuaTest = desktop.appendingPathComponent("cua-test", isDirectory: true)
+        try [desktop, documents, downloads, cuaTest].forEach {
+            try FileManager.default.createDirectory(at: $0, withIntermediateDirectories: true)
+        }
+        let context = makeContext(root: root, allowedReadRoots: [desktop, documents, downloads])
+        let resolver = FolderSlotResolver(
+            pathPolicy: context.pathPolicy,
+            readableRoots: context.allowedReadRoots
+        )
+
+        let resolution = resolver.resolve(in: "can you zip the largest 2 files in cua-test folder in desktop?")
+
+        XCTAssertFalse(resolution.isAmbiguous)
+        XCTAssertEqual(resolution.selected?.url.path, cuaTest.path)
+        XCTAssertEqual(resolution.selected?.label, "Desktop/cua-test")
+    }
+
+    func testPromptUnderstandingClarifiesBroadVersusSpecificFolder() throws {
+        let root = try makeTempRoot()
+        let desktop = root.appendingPathComponent("Desktop", isDirectory: true)
+        let documents = root.appendingPathComponent("Documents", isDirectory: true)
+        let downloads = root.appendingPathComponent("Downloads", isDirectory: true)
+        let cuaTest = desktop.appendingPathComponent("cua-test", isDirectory: true)
+        try [desktop, documents, downloads, cuaTest].forEach {
+            try FileManager.default.createDirectory(at: $0, withIntermediateDirectories: true)
+        }
+        let context = makeContext(root: root, allowedReadRoots: [desktop, documents, downloads])
+
+        let result = PromptUnderstanding(context: context)
+            .analyze(prompt: "can you zip the largest 2 files in desktop and cua-test folder?")
+
+        XCTAssertEqual(result.clarificationRequest?.title, "Which folder should I use?")
+        XCTAssertEqual(result.clarificationRequest?.missingSlots, ["folderPath"])
+        XCTAssertTrue(result.clarificationRequest?.options.contains { $0.label == "Desktop/cua-test" } == true)
+        XCTAssertTrue(result.clarificationRequest?.options.contains { $0.label == "Desktop" } == true)
+    }
+
     func testDocxToPdfUsesMockConverterAndVerifiesPDFs() async throws {
         let root = try makeTempRoot()
         let input = root.appendingPathComponent("Docs", isDirectory: true)
@@ -596,6 +638,8 @@ final class AgentCoreTests: XCTestCase {
         XCTAssertEqual(task.intentAnalysis?.confidenceBand, .medium)
         XCTAssertEqual(task.intentAnalysis?.recommendedAction, .clarify)
         XCTAssertTrue(task.intentAnalysis?.missingSlots.contains("folderPath") == true)
+        XCTAssertEqual(task.clarificationRequest?.title, "Which folder should I use?")
+        XCTAssertTrue(task.clarificationRequest?.options.contains { $0.label == "Choose folder..." } == true)
         XCTAssertFalse(task.isExecutable)
     }
 
@@ -1335,7 +1379,8 @@ final class AgentCoreTests: XCTestCase {
         ocrClient: any OCRClient = FakeOCRClient(),
         understandingConnector: any UnderstandingConnector = VisionOnlyUnderstandingConnector(),
         permissionChecker: any MacPermissionChecker = FakeMacPermissionChecker(),
-        screenCapturePermissionProbe: any ScreenCapturePermissionProbe = FakeScreenCapturePermissionProbe()
+        screenCapturePermissionProbe: any ScreenCapturePermissionProbe = FakeScreenCapturePermissionProbe(),
+        allowedReadRoots: [URL] = []
     ) -> AgentContext {
         AgentContext(
             workspaceRoot: root.appendingPathComponent("workspace", isDirectory: true),
@@ -1352,6 +1397,7 @@ final class AgentCoreTests: XCTestCase {
             understandingConnector: understandingConnector,
             permissionChecker: permissionChecker,
             screenCapturePermissionProbe: screenCapturePermissionProbe,
+            allowedReadRoots: allowedReadRoots,
             dateProvider: { Date(timeIntervalSince1970: 1_775_000_000) }
         )
     }

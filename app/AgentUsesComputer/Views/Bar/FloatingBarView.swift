@@ -22,6 +22,7 @@ struct FloatingBarView: View {
                     prompt: $bar.prompt,
                     preparedTask: nil,
                     reviewReason: nil,
+                    clarificationOptions: [],
                     onSubmit: { bar.submit() },
                     onDismiss: { bar.hide() },
                     onOpenPanel: onOpenPanel
@@ -39,6 +40,7 @@ struct FloatingBarView: View {
                     prompt: $bar.prompt,
                     preparedTask: task,
                     reviewReason: nil,
+                    clarificationOptions: [],
                     onSubmit: { bar.submit() },
                     onDismiss: { bar.hide() },
                     onOpenPanel: onOpenPanel
@@ -48,9 +50,11 @@ struct FloatingBarView: View {
                     prompt: $bar.prompt,
                     preparedTask: task,
                     reviewReason: reason,
+                    clarificationOptions: clarificationOptions(for: task),
                     onSubmit: { bar.submit() },
                     onDismiss: { bar.hide() },
-                    onOpenPanel: onOpenPanel
+                    onOpenPanel: onOpenPanel,
+                    onClarify: { bar.applyClarification($0) }
                 )
             case .running(let stage, let total, let labels):
                 RunningPillView(
@@ -81,6 +85,10 @@ struct FloatingBarView: View {
             }
         }
         .animation(DesignTokens.AnimationToken.spring, value: bar.state)
+    }
+
+    private func clarificationOptions(for task: PreparedTask) -> [ClarificationOption] {
+        Array((task.clarificationRequest?.options ?? []).prefix(3))
     }
 
     @ViewBuilder

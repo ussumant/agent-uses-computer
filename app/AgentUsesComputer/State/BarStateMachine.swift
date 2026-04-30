@@ -105,6 +105,11 @@ final class BarStateMachine: ObservableObject {
         edit(prompt: suggestedPrompt)
     }
 
+    func applyClarification(_ option: ClarificationOption) {
+        model.applyClarification(option)
+        prompt = model.prompt
+    }
+
     func suggestedPrompt(from reason: String) -> String? {
         guard let range = reason.range(of: "Try:", options: [.caseInsensitive]) else {
             return nil
@@ -212,6 +217,9 @@ final class BarStateMachine: ObservableObject {
     }
 
     private func reviewReason(for task: PreparedTask) -> String {
+        if let request = task.clarificationRequest {
+            return request.title
+        }
         if let analysis = task.intentAnalysis {
             if !analysis.missingSlots.isEmpty {
                 return humanMissingSlotMessage(analysis.missingSlots)

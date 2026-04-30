@@ -53,7 +53,9 @@
 		C2E42469BC492599F92C9E90 /* AgentError.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1D583F695D624F116EB1A215 /* AgentError.swift */; };
 		C54BF1C7D988C380116DB8F3 /* AgentUsesComputerApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6E5F6C3DFE14DDF9E4561C3E /* AgentUsesComputerApp.swift */; };
 		C979A81A34548B98A76B3FF4 /* MediaPlaybackRecipe.swift in Sources */ = {isa = PBXBuildFile; fileRef = C9233E44C6A9973B310BCB20 /* MediaPlaybackRecipe.swift */; };
+		CF18D6D734A98BBAB138C70C /* ClarificationRequest.swift in Sources */ = {isa = PBXBuildFile; fileRef = FEA318F4333BE1F24E2DE9A4 /* ClarificationRequest.swift */; };
 		CFEDA487DDF477CED8AD8CE1 /* SpaceGrotesk-SemiBold.ttf in Resources */ = {isa = PBXBuildFile; fileRef = 3272B4F656D7E89504DD9C2D /* SpaceGrotesk-SemiBold.ttf */; };
+		D5FEA03025AB3CF90FBEA32B /* PromptUnderstanding.swift in Sources */ = {isa = PBXBuildFile; fileRef = 311F3E688898E4EE84F04F84 /* PromptUnderstanding.swift */; };
 		D84175DE28BE392F5816BED5 /* FloatingBarWindow.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0EDE48E432BB76529F54C468 /* FloatingBarWindow.swift */; };
 		DA521F46ECC2FA931F4BF113 /* PermissionFlow.swift in Sources */ = {isa = PBXBuildFile; fileRef = E1AB9AD41E5E2BC996BF96F0 /* PermissionFlow.swift */; };
 		DEE8F233006678631B474D88 /* RunHistoryStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 88C1F7ACFE08F92D1D8A7BCC /* RunHistoryStore.swift */; };
@@ -87,6 +89,7 @@
 		271AFBC866E747166A130255 /* TaskStageState.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TaskStageState.swift; sourceTree = "<group>"; };
 		28CAE94F9A3B6D3054B4CEDD /* ActionRegistry.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ActionRegistry.swift; sourceTree = "<group>"; };
 		29372D55AF68051257FB64F2 /* JSONValue.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = JSONValue.swift; sourceTree = "<group>"; };
+		311F3E688898E4EE84F04F84 /* PromptUnderstanding.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PromptUnderstanding.swift; sourceTree = "<group>"; };
 		3272B4F656D7E89504DD9C2D /* SpaceGrotesk-SemiBold.ttf */ = {isa = PBXFileReference; lastKnownFileType = file; path = "SpaceGrotesk-SemiBold.ttf"; sourceTree = "<group>"; };
 		355FF2DECF9BFC6381DB48DE /* SpaceGrotesk-Regular.ttf */ = {isa = PBXFileReference; lastKnownFileType = file; path = "SpaceGrotesk-Regular.ttf"; sourceTree = "<group>"; };
 		3C13C7050C0A1B38227CDAB9 /* TaskEvent.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TaskEvent.swift; sourceTree = "<group>"; };
@@ -133,6 +136,7 @@
 		F87FECEB8ADB21C435195C48 /* RefusedBarView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RefusedBarView.swift; sourceTree = "<group>"; };
 		F8D9F7F33B5E33F142C3298F /* SpaceGrotesk-Bold.ttf */ = {isa = PBXFileReference; lastKnownFileType = file; path = "SpaceGrotesk-Bold.ttf"; sourceTree = "<group>"; };
 		FDBD0F97ED2D0C7E510ADD2A /* PromptParsing.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PromptParsing.swift; sourceTree = "<group>"; };
+		FEA318F4333BE1F24E2DE9A4 /* ClarificationRequest.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ClarificationRequest.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXGroup section */
@@ -185,6 +189,7 @@
 		4E3D61EDFE698BFD865D62EB /* Models */ = {
 			isa = PBXGroup;
 			children = (
+				FEA318F4333BE1F24E2DE9A4 /* ClarificationRequest.swift */,
 				604206E7774E70E1F7CA11BA /* ExecutionPlan.swift */,
 				D6741699C54936AB0D1138B4 /* ExtractionPreview.swift */,
 				CC1A6C3E1D4721545029FD9E /* IntentAnalysis.swift */,
@@ -215,6 +220,7 @@
 				A66E177672529594BAFC36D3 /* CapabilityRegistry.swift */,
 				B15BD121F7C770A5A2593483 /* LLMPlanClient.swift */,
 				01D133517D75EC447D6A3D42 /* PlanningPipeline.swift */,
+				311F3E688898E4EE84F04F84 /* PromptUnderstanding.swift */,
 			);
 			path = Planning;
 			sourceTree = "<group>";
@@ -430,6 +436,7 @@
 				417813567252D959C536446D /* BarStateMachine.swift in Sources */,
 				7B8B72BEC6B4073A1293D0E2 /* CSVWriter.swift in Sources */,
 				E4C1011E3C811849046E3E8B /* CapabilityRegistry.swift in Sources */,
+				CF18D6D734A98BBAB138C70C /* ClarificationRequest.swift in Sources */,
 				4B05A1C283677A247E61140E /* DemoDataBuilder.swift in Sources */,
 				9A77F2D6E6B48BADE121491B /* DesignTokens.swift in Sources */,
 				B8F1D102B97D47964AF971D5 /* DocConverter.swift in Sources */,
@@ -458,6 +465,7 @@
 				023F091E8892272B092C43F0 /* PreparedTask.swift in Sources */,
 				17F8265C23291C25134928C8 /* ProcessRunner.swift in Sources */,
 				63A967CF7B5752B0898AA583 /* PromptParsing.swift in Sources */,
+				D5FEA03025AB3CF90FBEA32B /* PromptUnderstanding.swift in Sources */,
 				15AC257395FB4F720714D504 /* Recipe.swift in Sources */,
 				6FC1EA51AD4133C598E1A18C /* RecipeDescriptor.swift in Sources */,
 				35204308F154B99233F8E488 /* RefusedBarView.swift in Sources */,

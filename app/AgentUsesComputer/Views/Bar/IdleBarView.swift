@@ -12,9 +12,11 @@ struct IdleBarView: View {
     @Binding var prompt: String
     let preparedTask: PreparedTask?
     let reviewReason: String?
+    let clarificationOptions: [ClarificationOption]
     var onSubmit: () -> Void
     var onDismiss: () -> Void
     var onOpenPanel: () -> Void = {}
+    var onClarify: (ClarificationOption) -> Void = { _ in }
 
     @FocusState private var inputFocused: Bool
 
@@ -105,6 +107,25 @@ struct IdleBarView: View {
                     Text("run")
                         .font(DesignTokens.Typography.body(11))
                         .foregroundStyle(DesignTokens.Colors.n700)
+                }
+            } else if !clarificationOptions.isEmpty {
+                ForEach(clarificationOptions.prefix(2)) { option in
+                    Button(option.label) {
+                        onClarify(option)
+                    }
+                    .buttonStyle(.plain)
+                    .font(DesignTokens.Typography.body(11, weight: .semibold))
+                    .foregroundStyle(DesignTokens.Colors.primaryLight)
+                    .lineLimit(1)
+                    .help(option.detail.isEmpty ? option.label : option.detail)
+                }
+                if clarificationOptions.count > 2 {
+                    Button("More") {
+                        onOpenPanel()
+                    }
+                    .buttonStyle(.plain)
+                    .font(DesignTokens.Typography.body(11, weight: .semibold))
+                    .foregroundStyle(DesignTokens.Colors.warning)
                 }
             } else {
                 Button("Open panel") {
