@@ -60,7 +60,8 @@ public struct LargestFilesZipRecipe: Recipe {
             outputPaths: [output],
             dryRunSummary: selected.map { "\($0.relativePath) (\(ByteCountFormatter.string(fromByteCount: Int64($0.size), countStyle: .file)))" },
             safetyWarnings: [
-                "Will write one zip archive under \(context.outputRoot.path)."
+                "Will write one zip archive under \(context.outputRoot.path).",
+                "Uses zip store mode for speed, so very large files may not shrink much."
             ],
             stageLabels: ["Scan files", "Create zip", "Verify archive"],
             metadata: [
@@ -99,10 +100,15 @@ public struct LargestFilesZipRecipe: Recipe {
             try FileManager.default.removeItem(at: archive)
         }
 
-        emit(TaskEvent(kind: .stageChanged, stage: "Create zip", message: "Writing \(archive.lastPathComponent)", progress: 0.5))
+        emit(TaskEvent(
+            kind: .stageChanged,
+            stage: "Create zip",
+            message: "Storing \(expectedEntries.count) files in \(archive.lastPathComponent)",
+            progress: 0.5
+        ))
         let result = try ProcessRunner.run(
             "/usr/bin/zip",
-            arguments: ["-q", archive.path] + expectedEntries,
+            arguments: ["-0", "-q", archive.path] + expectedEntries,
             currentDirectory: folder
         )
         guard result.terminationStatus == 0 else {

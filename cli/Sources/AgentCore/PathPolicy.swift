@@ -106,6 +106,10 @@ public struct PathPolicy {
             return cleanPathToken(String(prompt[capture]))
         }
 
+        if let commonFolderSubpath = commonFolderSubpathCandidate(in: prompt) {
+            return commonFolderSubpath
+        }
+
         if natural.range(of: #"\b((in|from|on)\s+)?(my\s+)?downloads?(\s+folder)?\b"#, options: .regularExpression) != nil {
             return "~/Downloads"
         }
@@ -118,6 +122,41 @@ public struct PathPolicy {
         }
 
         return nil
+    }
+
+    private func commonFolderSubpathCandidate(in prompt: String) -> String? {
+        let pattern = #"(?i)\b(?:in|from|on)?\s*(?:my\s+)?(downloads?|desktop|documents|docs)\s*/\s*([^\n,;]+?)(?=\s+(and|then|into|to|as|with|for|by|zip|compress|archive)\b|[.!?]?\s*$)"#
+        guard let regex = try? NSRegularExpression(pattern: pattern) else {
+            return nil
+        }
+
+        let range = NSRange(prompt.startIndex..<prompt.endIndex, in: prompt)
+        guard
+            let match = regex.firstMatch(in: prompt, range: range),
+            let rootRange = Range(match.range(at: 1), in: prompt),
+            let subpathRange = Range(match.range(at: 2), in: prompt)
+        else {
+            return nil
+        }
+
+        let root = String(prompt[rootRange]).lowercased()
+        let base: String
+        switch root {
+        case "desktop":
+            base = "~/Desktop"
+        case "documents", "docs":
+            base = "~/Documents"
+        default:
+            base = "~/Downloads"
+        }
+
+        let subpath = cleanPathToken(String(prompt[subpathRange]))
+            .trimmingCharacters(in: CharacterSet(charactersIn: "/"))
+        guard !subpath.isEmpty else {
+            return nil
+        }
+
+        return "\(base)/\(subpath)"
     }
 
     private func cleanPathToken(_ raw: String) -> String {

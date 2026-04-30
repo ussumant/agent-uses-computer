@@ -265,7 +265,7 @@ public struct DynamicFileWorkflowRecipe: Recipe {
         let entries = files.map(\.relativePath)
         let result = try ProcessRunner.run(
             "/usr/bin/zip",
-            arguments: ["-q", output.path] + entries,
+            arguments: ["-0", "-q", output.path] + entries,
             currentDirectory: folder
         )
         guard result.terminationStatus == 0 else {

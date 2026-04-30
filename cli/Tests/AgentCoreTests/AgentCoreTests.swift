@@ -104,6 +104,20 @@ final class AgentCoreTests: XCTestCase {
         )
     }
 
+    func testPathPolicyKeepsCommonFolderSubpaths() throws {
+        let root = try makeTempRoot()
+        let context = makeContext(root: root)
+
+        XCTAssertEqual(
+            context.pathPolicy.folderCandidate(in: "can you find the largest 2 files in desktop/cua-test and zip them"),
+            "~/Desktop/cua-test"
+        )
+        XCTAssertEqual(
+            context.pathPolicy.folderCandidate(in: "find PDFs over 10MB from my Downloads/videos and zip them"),
+            "~/Downloads/videos"
+        )
+    }
+
     func testDocxToPdfUsesMockConverterAndVerifiesPDFs() async throws {
         let root = try makeTempRoot()
         let input = root.appendingPathComponent("Docs", isDirectory: true)
