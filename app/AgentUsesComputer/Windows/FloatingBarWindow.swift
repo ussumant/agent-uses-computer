@@ -8,15 +8,18 @@
 //
 
 import AppKit
+import CoreGraphics
 import SwiftUI
 
 @MainActor
 final class FloatingBarWindow: NSPanel {
     static let bottomMargin: CGFloat = 96
+    private static let horizontalMargin: CGFloat = 16
 
     init(rootView: AnyView) {
         let hostingView = NSHostingView(rootView: rootView)
-        hostingView.translatesAutoresizingMaskIntoConstraints = false
+        hostingView.frame = NSRect(x: 0, y: 0, width: 540, height: 80)
+        hostingView.autoresizingMask = [.width, .height]
 
         super.init(
             contentRect: NSRect(x: 0, y: 0, width: 540, height: 80),
@@ -39,8 +42,9 @@ final class FloatingBarWindow: NSPanel {
         // Hosting view fills the panel
         self.contentView = hostingView
 
-        // Initial position
-        positionAtBottomCenter()
+        // Initial position; show-time positioning re-runs this against the
+        // frontmost app's display, after SwiftUI has produced a fitting size.
+        positionAtBottomCenter(on: targetScreen())
     }
 
     /// Required for NSPanel: must be true so SwiftUI TextField can accept input.
@@ -49,30 +53,37 @@ final class FloatingBarWindow: NSPanel {
     /// Don't steal focus on appearance
     override var canBecomeMain: Bool { false }
 
-    /// Position the bar bottom-center of the screen the cursor is on (or main screen).
-    func positionAtBottomCenter() {
-        let mouseLoc = NSEvent.mouseLocation
-        let screen = NSScreen.screens.first(where: { $0.frame.contains(mouseLoc) })
-            ?? NSScreen.main
-            ?? NSScreen.screens.first
+    /// Position the bar bottom-center of the best target screen.
+    func positionAtBottomCenter(on requestedScreen: NSScreen? = nil) {
+        let screen = requestedScreen ?? targetScreen()
         guard let screen else { return }
 
         // Use visibleFrame so the bar sits above the Dock and menu bar.
         let screenFrame = screen.visibleFrame
         let panelSize = self.frame.size
 
-        let x = screenFrame.midX - panelSize.width / 2
+        let centeredX = screenFrame.midX - panelSize.width / 2
+        let minX = screenFrame.minX + Self.horizontalMargin
+        let maxX = screenFrame.maxX - panelSize.width - Self.horizontalMargin
+        let x = min(max(centeredX, minX), maxX)
         let y = screenFrame.minY + Self.bottomMargin
 
-        self.setFrameOrigin(NSPoint(x: x, y: y))
+        self.setFrameOrigin(NSPoint(x: x.rounded(), y: y.rounded()))
     }
 
     /// Show the bar without stealing focus from the active app.
     func showWithoutActivating() {
-        positionAtBottomCenter()
+        let screen = targetScreen()
+        resizeToFitContent(recenterOn: screen)
+        positionAtBottomCenter(on: screen)
         self.orderFrontRegardless()
         // Make the panel key only if needed (so TextField can take input)
         self.makeKey()
+        DispatchQueue.main.async { [weak self] in
+            guard let self else { return }
+            self.resizeToFitContent(recenterOn: screen)
+            self.positionAtBottomCenter(on: screen)
+        }
     }
 
     func dismiss() {
@@ -89,14 +100,99 @@ final class FloatingBarWindow: NSPanel {
     }
 
     /// Resize to fit content. Call after content size changes.
-    func resizeToFitContent() {
+    func resizeToFitContent(recenterOn requestedScreen: NSScreen? = nil) {
         guard let host = self.contentView as? NSHostingView<AnyView> else { return }
         let fitting = host.fittingSize
+        guard fitting.width > 0, fitting.height > 0 else { return }
+
         var newFrame = self.frame
-        let oldHeight = newFrame.size.height
         newFrame.size = fitting
-        // Keep the bar pinned to the same bottom edge
-        newFrame.origin.y -= (fitting.height - oldHeight)
+        if let screen = requestedScreen ?? targetScreen() {
+            let screenFrame = screen.visibleFrame
+            let centeredX = screenFrame.midX - fitting.width / 2
+            let minX = screenFrame.minX + Self.horizontalMargin
+            let maxX = screenFrame.maxX - fitting.width - Self.horizontalMargin
+            newFrame.origin.x = min(max(centeredX, minX), maxX).rounded()
+            newFrame.origin.y = (screenFrame.minY + Self.bottomMargin).rounded()
+        }
         self.setFrame(newFrame, display: true, animate: false)
+    }
+
+    private func targetScreen() -> NSScreen? {
+        frontmostApplicationScreen()
+            ?? screen(containing: NSEvent.mouseLocation)
+            ?? NSScreen.main
+            ?? NSScreen.screens.first
+    }
+
+    private func screen(containing point: NSPoint) -> NSScreen? {
+        NSScreen.screens.first { $0.frame.contains(point) }
+    }
+
+    private func frontmostApplicationScreen() -> NSScreen? {
+        guard
+            let app = NSWorkspace.shared.frontmostApplication,
+            app.processIdentifier != NSRunningApplication.current.processIdentifier,
+            let windowBounds = frontmostWindowBounds(for: app.processIdentifier),
+            let displayID = displayID(containing: windowBounds)
+        else {
+            return nil
+        }
+        return NSScreen.screens.first { $0.displayID == displayID }
+    }
+
+    private func frontmostWindowBounds(for pid: pid_t) -> CGRect? {
+        guard
+            let windowInfo = CGWindowListCopyWindowInfo(
+                [.optionOnScreenOnly, .excludeDesktopElements],
+                kCGNullWindowID
+            ) as? [[String: Any]]
+        else {
+            return nil
+        }
+
+        for window in windowInfo {
+            guard
+                (window[kCGWindowOwnerPID as String] as? pid_t) == pid,
+                (window[kCGWindowLayer as String] as? Int) == 0,
+                let boundsDictionary = window[kCGWindowBounds as String] as? NSDictionary,
+                let bounds = CGRect(dictionaryRepresentation: boundsDictionary),
+                bounds.width > 1,
+                bounds.height > 1
+            else {
+                continue
+            }
+            return bounds
+        }
+        return nil
+    }
+
+    private func displayID(containing rect: CGRect) -> CGDirectDisplayID? {
+        var count: UInt32 = 0
+        guard CGGetActiveDisplayList(0, nil, &count) == .success, count > 0 else {
+            return nil
+        }
+
+        var displays = [CGDirectDisplayID](repeating: 0, count: Int(count))
+        guard CGGetActiveDisplayList(count, &displays, &count) == .success else {
+            return nil
+        }
+
+        return displays.max { first, second in
+            intersectionArea(CGDisplayBounds(first), rect) < intersectionArea(CGDisplayBounds(second), rect)
+        }
+    }
+
+    private func intersectionArea(_ first: CGRect, _ second: CGRect) -> CGFloat {
+        let intersection = first.intersection(second)
+        guard !intersection.isNull else { return 0 }
+        return intersection.width * intersection.height
+    }
+}
+
+private extension NSScreen {
+    var displayID: CGDirectDisplayID? {
+        (deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? NSNumber)
+            .map { CGDirectDisplayID($0.uint32Value) }
     }
 }
