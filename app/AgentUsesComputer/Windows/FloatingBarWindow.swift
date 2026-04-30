@@ -118,6 +118,24 @@ final class FloatingBarWindow: NSPanel {
         self.setFrame(newFrame, display: true, animate: false)
     }
 
+    /// SwiftUI can change intrinsic size after the state switch animation begins.
+    /// Refit on the next layout turn so the small running pill is centered by the
+    /// actual NSPanel frame, not left inside the old full-width search bar frame.
+    func refitToContentSoon() {
+        guard isVisible else { return }
+        let screen = targetScreen()
+        DispatchQueue.main.async { [weak self] in
+            guard let self else { return }
+            self.resizeToFitContent(recenterOn: screen)
+            self.positionAtBottomCenter(on: screen)
+            DispatchQueue.main.async { [weak self] in
+                guard let self else { return }
+                self.resizeToFitContent(recenterOn: screen)
+                self.positionAtBottomCenter(on: screen)
+            }
+        }
+    }
+
     private func targetScreen() -> NSScreen? {
         frontmostApplicationScreen()
             ?? screen(containing: NSEvent.mouseLocation)

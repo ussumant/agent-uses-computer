@@ -146,6 +146,7 @@ struct AgentPanelView: View {
         }
         .frame(width: 460, height: 680)
         .background(DesignTokens.Colors.backgroundSurface)
+        .font(DesignTokens.Typography.body(12.5))
         .tint(DesignTokens.Colors.primaryLight)
         .onAppear {
             promptFocused = true
@@ -161,11 +162,11 @@ struct AgentPanelView: View {
             VStack(alignment: .leading, spacing: 2) {
                 HStack(spacing: 8) {
                     Text("auc")
-                        .font(.headline)
+                        .font(DesignTokens.Typography.body(16, weight: .bold))
                         .foregroundStyle(DesignTokens.Colors.n900)
                     if model.isDemoMode {
                         Text("Demo Mode")
-                            .font(.caption2.weight(.semibold))
+                            .font(DesignTokens.Typography.body(10.5, weight: .semibold))
                             .foregroundStyle(DesignTokens.Colors.primaryLight)
                             .padding(.horizontal, 7)
                             .padding(.vertical, 2)
@@ -173,7 +174,7 @@ struct AgentPanelView: View {
                     }
                 }
                 Text("Ask, act, verify, show proof.")
-                    .font(.caption)
+                    .font(DesignTokens.Typography.body(12))
                     .foregroundStyle(DesignTokens.Colors.n600)
             }
 

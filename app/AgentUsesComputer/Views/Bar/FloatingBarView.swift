@@ -11,6 +11,7 @@ struct FloatingBarView: View {
     @ObservedObject var bar: BarStateMachine
     var onReveal: (URL) -> Void = { _ in }
     var onOpenPanel: () -> Void = {}
+    var onContentSizeChange: (CGSize) -> Void = { _ in }
 
     var body: some View {
         Group {
@@ -84,7 +85,16 @@ struct FloatingBarView: View {
                 )
             }
         }
+        .fixedSize()
         .animation(DesignTokens.AnimationToken.spring, value: bar.state)
+        .background(
+            GeometryReader { proxy in
+                Color.clear.preference(key: FloatingBarContentSizeKey.self, value: proxy.size)
+            }
+        )
+        .onPreferenceChange(FloatingBarContentSizeKey.self) { size in
+            onContentSizeChange(size)
+        }
     }
 
     private func clarificationOptions(for task: PreparedTask) -> [ClarificationOption] {
@@ -156,5 +166,13 @@ struct FloatingBarView: View {
             RoundedRectangle(cornerRadius: 24)
                 .stroke(DesignTokens.Colors.borderMedium, lineWidth: 0.5)
         )
+    }
+}
+
+private struct FloatingBarContentSizeKey: PreferenceKey {
+    static var defaultValue: CGSize = .zero
+
+    static func reduce(value: inout CGSize, nextValue: () -> CGSize) {
+        value = nextValue()
     }
 }

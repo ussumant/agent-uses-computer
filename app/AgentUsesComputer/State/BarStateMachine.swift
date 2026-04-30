@@ -82,9 +82,10 @@ final class BarStateMachine: ObservableObject {
 
     /// Submit the typed prompt through the same frictionless path as the full panel.
     func submit() {
-        guard !prompt.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }
+        let draft = prompt.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !draft.isEmpty else { return }
 
-        model.prompt = prompt
+        model.prompt = draft
         model.submitPrompt()
     }
 
@@ -96,7 +97,7 @@ final class BarStateMachine: ObservableObject {
     func edit(prompt originalPrompt: String) {
         cancelAutoDismiss()
         prompt = originalPrompt
-        model.usePrompt(originalPrompt)
+        model.reset()
         state = .idle
     }
 

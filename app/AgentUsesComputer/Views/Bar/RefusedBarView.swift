@@ -30,7 +30,7 @@ struct RefusedBarView: View {
                     .frame(width: 18)
 
                 Text(quotedPrompt)
-                    .font(.custom(DesignTokens.Typography.spaceGrotesk, size: 14).italic())
+                    .font(DesignTokens.Typography.body(14).italic())
                     .foregroundStyle(DesignTokens.Colors.n700)
                     .lineLimit(2)
 

@@ -1,4 +1,5 @@
 import AppKit
+import Combine
 import SwiftUI
 
 @main
@@ -51,8 +52,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, ObservableObject {
     let bar: BarStateMachine
     private var window: FloatingBarWindow?
     private var detachedPanelWindow: NSWindow?
+    private var cancellables: Set<AnyCancellable> = []
 
     override init() {
+        FontRegistrar.registerBundledFonts()
         let m = AgentPanelModel()
         self.model = m
         self.bar = BarStateMachine(model: m)
@@ -74,11 +77,22 @@ final class AppDelegate: NSObject, NSApplicationDelegate, ObservableObject {
             },
             onOpenPanel: { [weak self] in
                 self?.openFullPanel()
+            },
+            onContentSizeChange: { [weak self] _ in
+                self?.window?.refitToContentSoon()
             }
         )
         let hosted = AnyView(view)
         let win = FloatingBarWindow(rootView: hosted)
         self.window = win
+
+        bar.$state
+            .removeDuplicates()
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] _ in
+                self?.window?.refitToContentSoon()
+            }
+            .store(in: &cancellables)
 
         let didRegisterHotkey = HotkeyManager.shared.register(onPress: { [weak self] in
             self?.toggleBar()

@@ -7,6 +7,7 @@
 //  product surface instead of two stitched-together prototypes.
 //
 
+import CoreText
 import SwiftUI
 
 enum DesignTokens {
@@ -97,8 +98,9 @@ enum DesignTokens {
     // MARK: - Typography
 
     enum Typography {
-        // WR ships Space Grotesk + Instrument Serif via app bundle.
-        // PostScript names registered via Info.plist's ATSApplicationFontsPath.
+        // Agent Uses Computer ships Space Grotesk + Instrument Serif via the app bundle.
+        // FontRegistrar registers them at launch so local builds do not depend on
+        // Xcode preserving a specific bundle subdirectory.
 
         static let spaceGrotesk         = "SpaceGrotesk-Regular"
         static let spaceGroteskMedium   = "SpaceGrotesk-Medium"
@@ -118,7 +120,7 @@ enum DesignTokens {
             }
         }
 
-        // Mono — system mono (matches WR's `Typography.mono(size:)`)
+        // Mono — system mono for timers, paths, and compact proofs.
         static func mono(_ size: CGFloat) -> Font {
             .system(size: size, design: .monospaced)
         }
@@ -134,7 +136,45 @@ enum DesignTokens {
     }
 }
 
-// MARK: - Color hex helper (vendored from WR)
+// MARK: - Bundled font registration
+
+enum FontRegistrar {
+    private static let bundledFontNames = [
+        "SpaceGrotesk-Regular",
+        "SpaceGrotesk-Medium",
+        "SpaceGrotesk-SemiBold",
+        "SpaceGrotesk-Bold",
+        "InstrumentSerif-Regular",
+        "InstrumentSerif-Italic"
+    ]
+
+    static func registerBundledFonts(bundle: Bundle = .main) {
+        for url in bundledFontURLs(bundle: bundle) {
+            _ = CTFontManagerRegisterFontsForURL(url as CFURL, .process, nil)
+        }
+    }
+
+    private static func bundledFontURLs(bundle: Bundle) -> [URL] {
+        var urls: [URL] = []
+        var seen = Set<URL>()
+
+        for name in bundledFontNames {
+            let candidates = [
+                bundle.url(forResource: name, withExtension: "ttf", subdirectory: "Fonts"),
+                bundle.url(forResource: name, withExtension: "ttf", subdirectory: "Resources/Fonts"),
+                bundle.url(forResource: name, withExtension: "ttf")
+            ].compactMap { $0 }
+
+            for url in candidates where seen.insert(url).inserted {
+                urls.append(url)
+            }
+        }
+
+        return urls
+    }
+}
+
+// MARK: - Color hex helper
 
 extension Color {
     init(hex: String) {

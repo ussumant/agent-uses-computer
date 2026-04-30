@@ -226,13 +226,22 @@ struct IdleBarView: View {
 
     private func summaryText(for task: PreparedTask) -> String {
         // First input line + arrow + first output filename
-        if let reviewReason { return reviewReason }
+        if let reviewReason { return humanReadable(reviewReason) }
         let firstInput = task.inputSummary.first ?? ""
         let firstOut = task.outputPaths.first?.lastPathComponent ?? ""
         if !firstInput.isEmpty, !firstOut.isEmpty {
-            return "\(firstInput) -> \(firstOut)"
+            return humanReadable("\(firstInput) -> \(firstOut)")
         }
-        if !firstInput.isEmpty { return firstInput }
+        if !firstInput.isEmpty { return humanReadable(firstInput) }
         return "Ready to run"
+    }
+
+    private func humanReadable(_ text: String) -> String {
+        text
+            .replacingOccurrences(of: "PlanningClarification", with: "Needs review")
+            .replacingOccurrences(of: "trackQuery", with: "song name")
+            .replacingOccurrences(of: "folderPath", with: "folder path")
+            .replacingOccurrences(of: "sourceFolder", with: "source folder")
+            .replacingOccurrences(of: "outputPath", with: "output path")
     }
 }

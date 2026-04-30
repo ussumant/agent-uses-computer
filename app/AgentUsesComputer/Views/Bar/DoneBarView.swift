@@ -57,7 +57,7 @@ struct DoneBarView: View {
 
             VStack(alignment: .leading, spacing: 4) {
                 Text(title)
-                    .font(.custom(DesignTokens.Typography.spaceGroteskBold, size: 19))
+                    .font(DesignTokens.Typography.body(19, weight: .bold))
                     .foregroundStyle(DesignTokens.Colors.n900)
 
                 Text("\(summary.recipeName) · \(summary.verifierMessage)")
