@@ -16,13 +16,13 @@ Then click the menu-bar sparkle icon. For the quick-command surface, press **Con
 
 Run this sequence:
 
-1. Show the first-run **Setup + Permissions** card.
+1. Show the first-run **Core Setup** card.
 2. Point out Doctor runs automatically, then click **Demo Data**.
 3. Run the generated **Largest files** prompt.
 4. Run the generated **DOCX mock** prompt.
 5. Run the generated **Hacker News** prompt.
 6. Run one generic no-write prompt, such as `open outputs folder`.
-7. Optional bonus: run `play Shoot to Thrill on Spotify` or `export first 10 Spotify liked songs to csv` if local permissions are already granted.
+7. Optional bonus: mention the advanced capability packs, but keep the graded demo on the three assignment tasks.
 
 Each artifact-producing run should show:
 
@@ -59,7 +59,7 @@ M5 adds the first visual extraction capability:
 
 M6 adds submission onboarding:
 
-- `Setup + Permissions`: first-launch preflight, Familiar-style permission repair, macOS Privacy shortcuts, request/wait/nudge states, real Screen Recording probe verification, demo-data creation, diagnostics copy, and optional setup dismissal for returning users.
+- `Core Setup`: first-launch preflight for assignment readiness, demo-data creation, diagnostics copy, and optional advanced permission controls under Settings.
 
 M7 adds a reusable understanding connector:
 
@@ -113,14 +113,14 @@ find PDFs over 10MB in ~/Downloads and zip them
 summarize files in ~/Desktop by extension
 ```
 
-Spotify playback:
+Optional Spotify playback:
 
 ```text
 play Shoot to Thrill on Spotify
 play spotify:track:<track-id> on Spotify
 ```
 
-Visual extraction:
+Optional visual extraction:
 
 ```text
 go to my liked songs and create a csv of my first 10 liked songs on Spotify
@@ -142,7 +142,7 @@ The safety model is allowlisted and confidence-gated.
 - System roots are rejected.
 - Shell commands, delete/move prompts, messaging prompts, and open-ended GUI control are refused before execution.
 - Verifier-backed recipes do not report success until outputs are checked on disk.
-- First launch surfaces setup and permission state instead of hiding failures inside a run.
+- First launch surfaces core setup state instead of hiding failures inside a run. Optional app-control/OCR permissions stay out of the assignment happy path.
 
 ## Architecture
 
@@ -195,13 +195,13 @@ xcodebuild -project app/AgentUsesComputer.xcodeproj -scheme AgentUsesComputer -d
 - DOCX conversion requires LibreOffice for real conversion.
 - Mock DOCX mode is clearly labeled as demo-only.
 - The generic lane opens safe targets only; it does not perform arbitrary app automation.
-- Spotify track-name search can run without developer credentials by using the local Spotify app search flow; exact URI resolution remains optional. Local search is blocked until Accessibility permission is granted.
-- Spotify Liked Songs CSV uses visible OCR, so it extracts what is currently visible and may require the user to scroll and rerun for more rows.
+- Spotify track-name search can run without developer credentials by using the local Spotify app search flow; exact URI resolution remains optional. This is an advanced capability and is blocked until Accessibility permission is granted.
+- Spotify Liked Songs CSV uses visible OCR, so it extracts what is currently visible and may require the user to scroll and rerun for more rows. This is an advanced capability.
 - Reddit/web extraction and Safari multi-step browser control remain out of scope.
 
 ## Loom Checklist
 
-- Show setup/preflight and explain permissions are user-approved post-install.
+- Show core setup/preflight and explain that the assignment path only needs folder access, managed outputs, zip/unzip, network, and DOCX converter/mock mode.
 - Show plan/proof before or during execution, while preserving a one-click **Run** path for high-confidence tasks.
 - Run the three assignment tasks and reveal artifacts.
 - Explain managed outputs, path policy, allowlisted actions, and verifier-backed completion.

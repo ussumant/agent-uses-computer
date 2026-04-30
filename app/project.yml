@@ -15,7 +15,7 @@ targets:
         CFBundleDisplayName: auc
         LSApplicationCategoryType: public.app-category.productivity
         LSUIElement: true
-        NSAppleEventsUsageDescription: auc sends Apple Events only for registered app capabilities, such as asking Spotify to play or verify a requested track.
+        NSAppleEventsUsageDescription: auc sends Apple Events only if you enable optional app-control capabilities. The three core assignment tasks do not require this permission.
         NSDesktopFolderUsageDescription: auc reads Desktop folders only when you include them in a confirmed file workflow.
         NSDocumentsFolderUsageDescription: auc reads Documents folders only when you include them in a confirmed file workflow.
         NSDownloadsFolderUsageDescription: auc reads Downloads folders only when you include them in a confirmed file workflow.

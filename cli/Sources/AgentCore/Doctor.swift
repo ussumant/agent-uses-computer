@@ -66,7 +66,7 @@ public struct Doctor {
         self.networkCheck = networkCheck
     }
 
-    public func run() async -> DoctorReport {
+    public func run(includeAdvanced: Bool = false) async -> DoctorReport {
         var checks: [DoctorCheck] = []
 
         checks.append(outputFolderCheck())
@@ -92,6 +92,16 @@ public struct Doctor {
                 ? "\(context.docConverter.modeDescription) is available."
                 : "LibreOffice is missing. Install it or launch with AGENT_USES_COMPUTER_MOCK_DOC_CONVERSION=1 for demo mode."
         ))
+
+        if includeAdvanced {
+            checks.append(contentsOf: advancedCapabilityChecks())
+        }
+
+        return DoctorReport(generatedAt: context.dateProvider(), checks: checks)
+    }
+
+    private func advancedCapabilityChecks() -> [DoctorCheck] {
+        var checks: [DoctorCheck] = []
 
         checks.append(DoctorCheck(
             id: "spotify-app",
@@ -185,7 +195,7 @@ public struct Doctor {
             message: "\(context.understandingConnector.modeDescription). Selected engine: \(selected)."
         ))
 
-        return DoctorReport(generatedAt: context.dateProvider(), checks: checks)
+        return checks
     }
 
     private func outputFolderCheck() -> DoctorCheck {

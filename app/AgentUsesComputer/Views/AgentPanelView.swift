@@ -45,7 +45,7 @@ struct AgentPanelView: View {
                 if model.isShowingSettings {
                     SettingsPanelView(
                         report: model.doctorReport,
-                        permissionFlows: model.orderedPermissionFlows,
+                        permissionFlows: model.corePermissionFlows,
                         permissionNudge: model.permissionNudgeMessage,
                         isRunningDoctor: model.isRunningDoctor,
                         allowedReadRoots: model.allowedReadRoots,
@@ -71,7 +71,7 @@ struct AgentPanelView: View {
                     if !model.hasDismissedSetup {
                         SetupPermissionsView(
                             report: model.doctorReport,
-                            permissionFlows: model.orderedPermissionFlows,
+                            permissionFlows: model.corePermissionFlows,
                             permissionNudge: model.permissionNudgeMessage,
                             isRunningDoctor: model.isRunningDoctor,
                             isDemoMode: model.isDemoMode,
@@ -90,7 +90,7 @@ struct AgentPanelView: View {
                     } else if let doctorReport = model.doctorReport {
                         DoctorReportView(
                             report: doctorReport,
-                            permissionFlows: model.orderedPermissionFlows,
+                            permissionFlows: model.corePermissionFlows,
                             permissionNudge: model.permissionNudgeMessage,
                             isRunningDoctor: model.isRunningDoctor,
                             runDoctor: model.runDoctor,
@@ -451,7 +451,7 @@ private struct SettingsPanelView: View {
                 .controlSize(.small)
             }
 
-            SettingsSection(title: "Permissions", systemImage: "lock.shield") {
+            SettingsSection(title: "Core Setup", systemImage: "lock.shield") {
                 PermissionFlowListView(flows: permissionFlows)
 
                 if let permissionNudge {
@@ -493,15 +493,27 @@ private struct SettingsPanelView: View {
                 }
 
                 LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], alignment: .leading, spacing: 7) {
+                    Button("Files/Folders") { openFilesAndFoldersSettings() }
+                    Button("Run Doctor") { runDoctor() }
+                        .disabled(isRunningDoctor)
+                    Button("Copy Diagnostics") { copyPermissionDiagnostics() }
+                }
+                .font(.caption)
+                .buttonStyle(.borderless)
+            }
+
+            SettingsSection(title: "Advanced Capabilities", systemImage: "sparkles") {
+                Text("Not needed for the three assignment tasks. Enable these only if you want to demo Spotify app control or screenshot/OCR extraction.")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+
+                LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], alignment: .leading, spacing: 7) {
                     Button("Enable Computer Use") { requestAccessibilityPermission() }
                     Button("Accessibility") { openAccessibilitySettings() }
                     Button("Automation") { openAutomationSettings() }
                     Button("Enable Screen Recording") { requestScreenRecordingPermission() }
                     Button("Screen Recording") { openScreenRecordingSettings() }
-                    Button("Files/Folders") { openFilesAndFoldersSettings() }
-                    Button("Run Doctor") { runDoctor() }
-                        .disabled(isRunningDoctor)
-                    Button("Copy Diagnostics") { copyPermissionDiagnostics() }
                 }
                 .font(.caption)
                 .buttonStyle(.borderless)
@@ -551,8 +563,11 @@ private struct SettingsPanelView: View {
                 StoragePathRow(title: "Workspace", url: workspaceRoot, open: openWorkspace)
             }
 
-            SettingsSection(title: "Connectors", systemImage: "point.3.connected.trianglepath.dotted") {
+            SettingsSection(title: "Core Converter", systemImage: "doc.richtext") {
                 SettingsInfoRow(title: "DOCX converter", value: docConverterDescription)
+            }
+
+            SettingsSection(title: "Advanced Connectors", systemImage: "point.3.connected.trianglepath.dotted") {
                 SettingsInfoRow(title: "Screenshot understanding", value: understandingModeDescription)
             }
         }
@@ -562,11 +577,10 @@ private struct SettingsPanelView: View {
         let ids = [
             "output-folder",
             "readable-whitelist",
-            "apple-events",
-            "spotify-ui-automation",
-            "screen-recording",
-            "vision-ocr",
-            "understanding-mode"
+            "zip",
+            "unzip",
+            "network",
+            "doc-converter"
         ]
         return ids.compactMap { id in
             report.checks.first { $0.id == id }
@@ -695,9 +709,9 @@ private struct SetupPermissionsView: View {
                     .font(.title3.weight(.semibold))
                     .foregroundStyle(DesignTokens.Colors.primaryLight)
                 VStack(alignment: .leading, spacing: 3) {
-                    Text("Setup + Permissions")
+                    Text("Core Setup")
                         .font(.subheadline.weight(.semibold))
-                    Text("Run the preflight once, create demo data, and grant optional macOS permissions only for the capabilities you want to demo.")
+                    Text("Run the assignment preflight once: outputs, folder whitelist, zip/unzip, Hacker News network, and DOCX conversion mode.")
                         .font(.caption)
                         .foregroundStyle(.secondary)
                 }
@@ -726,16 +740,11 @@ private struct SetupPermissionsView: View {
             }
 
             VStack(alignment: .leading, spacing: 6) {
-                Text("Permission shortcuts")
+                Text("Core shortcuts")
                     .font(.caption.weight(.semibold))
                     .foregroundStyle(.secondary)
                 LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], alignment: .leading, spacing: 6) {
-                    Button("Enable Computer Use") { requestAccessibilityPermission() }
                     Button("Files") { openFilesAndFoldersSettings() }
-                    Button("Automation") { openAutomationSettings() }
-                    Button("Accessibility") { openAccessibilitySettings() }
-                    Button("Enable Screen Recording") { requestScreenRecordingPermission() }
-                    Button("Screen Recording") { openScreenRecordingSettings() }
                 }
                 .font(.caption)
                 .buttonStyle(.borderless)
@@ -757,10 +766,6 @@ private struct SetupPermissionsView: View {
 
                 Spacer()
 
-                Button(action: skipOptionalPermissions) {
-                    Label("Skip Optional", systemImage: "minus.circle")
-                }
-
                 Button(action: dismiss) {
                     Label("Continue", systemImage: "checkmark")
                 }
@@ -768,7 +773,7 @@ private struct SetupPermissionsView: View {
             }
             .font(.caption)
 
-            Text(isDemoMode ? "Demo mode is on: DOCX conversion uses the documented mock converter." : "For the smoothest assignment demo, launch with `./script/build_and_run.sh --demo-verify` if LibreOffice is not installed.")
+            Text(isDemoMode ? "Demo mode is on: DOCX conversion uses the documented mock converter." : "For the smoothest assignment demo, launch with `./script/build_and_run.sh --demo-verify` if LibreOffice is not installed. Spotify, Screen Recording, and Computer Use are optional advanced features.")
                 .font(.caption2)
                 .foregroundStyle(.secondary)
                 .textSelection(.enabled)
@@ -1571,21 +1576,6 @@ private struct DoctorReportView: View {
 
             if report.hasWarnings || report.hasFailures {
                 LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], alignment: .leading, spacing: 6) {
-                    Button(action: requestAccessibilityPermission) {
-                        Label("Enable Computer Use", systemImage: "cursorarrow.click")
-                    }
-                    Button(action: openAccessibilitySettings) {
-                        Label("Accessibility", systemImage: "figure.walk")
-                    }
-                    Button(action: requestScreenRecordingPermission) {
-                        Label("Enable Screen", systemImage: "rectangle.on.rectangle")
-                    }
-                    Button(action: openScreenRecordingSettings) {
-                        Label("Screen Settings", systemImage: "gearshape")
-                    }
-                    Button(action: openAutomationSettings) {
-                        Label("Automation", systemImage: "applescript")
-                    }
                     Button(action: runDoctor) {
                         Label("Recheck", systemImage: "arrow.clockwise")
                     }

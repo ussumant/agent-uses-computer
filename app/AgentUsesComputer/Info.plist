@@ -27,7 +27,7 @@
 	<key>LSUIElement</key>
 	<true/>
 	<key>NSAppleEventsUsageDescription</key>
-	<string>auc sends Apple Events only for registered app capabilities, such as asking Spotify to play or verify a requested track.</string>
+	<string>auc sends Apple Events only if you enable optional app-control capabilities. The three core assignment tasks do not require this permission.</string>
 	<key>NSDesktopFolderUsageDescription</key>
 	<string>auc reads Desktop folders only when you include them in a confirmed file workflow.</string>
 	<key>NSDocumentsFolderUsageDescription</key>

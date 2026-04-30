@@ -86,6 +86,10 @@ final class AgentPanelModel: ObservableObject {
         return order.compactMap { permissionFlows[$0] }
     }
 
+    var corePermissionFlows: [PermissionFlowItem] {
+        [.managedFolders].compactMap { permissionFlows[$0] }
+    }
+
     var docConverterDescription: String {
         context.docConverter.modeDescription
     }
@@ -597,7 +601,7 @@ final class AgentPanelModel: ObservableObject {
             for attempt in 0..<permissionPollAttempts {
                 try? await Task.sleep(nanoseconds: permissionPollInterval)
                 guard !Task.isCancelled else { return }
-                let report = await runner.runDoctor()
+                let report = await runner.runDoctor(includeAdvanced: true)
                 applyDoctorReport(report)
                 let permissionReady = report.checks.first(where: { $0.id == targetCheckID })?.status == .passed
                 if permissionReady {
@@ -635,9 +639,15 @@ final class AgentPanelModel: ObservableObject {
         doctorReport = report
         let now = Date()
         updateManagedFolderFlow(from: report, now: now)
-        updateFlow(kind: .accessibility, checkID: "spotify-ui-automation", from: report, now: now)
-        updateFlow(kind: .screenRecording, checkID: "screen-recording", from: report, now: now)
-        updateAutomationFlow(from: report, now: now)
+        if report.checks.contains(where: { $0.id == "spotify-ui-automation" }) {
+            updateFlow(kind: .accessibility, checkID: "spotify-ui-automation", from: report, now: now)
+        }
+        if report.checks.contains(where: { $0.id == "screen-recording" }) {
+            updateFlow(kind: .screenRecording, checkID: "screen-recording", from: report, now: now)
+        }
+        if report.checks.contains(where: { $0.id == "apple-events" || $0.id == "spotify-scripting" }) {
+            updateAutomationFlow(from: report, now: now)
+        }
     }
 
     private func updateManagedFolderFlow(from report: DoctorReport, now: Date) {

@@ -89,25 +89,7 @@ public struct PermissionFlowItem: Identifiable, Codable, Equatable {
             PermissionFlowItem(
                 kind: .managedFolders,
                 isOptional: false,
-                detail: "Checking managed outputs and readable folder whitelist.",
-                lastCheckedAt: now
-            ),
-            PermissionFlowItem(
-                kind: .accessibility,
-                isOptional: true,
-                detail: "Needed only for local Spotify search and fixed keystroke automation.",
-                lastCheckedAt: now
-            ),
-            PermissionFlowItem(
-                kind: .automation,
-                isOptional: true,
-                detail: "macOS asks on first Spotify app-control run.",
-                lastCheckedAt: now
-            ),
-            PermissionFlowItem(
-                kind: .screenRecording,
-                isOptional: true,
-                detail: "Needed only for screenshot/OCR visual extraction.",
+                detail: "Required for the three core assignment tasks: read selected folders and write verified artifacts under managed outputs.",
                 lastCheckedAt: now
             )
         ].map { ($0.kind, $0) })

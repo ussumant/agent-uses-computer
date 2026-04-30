@@ -17,9 +17,9 @@
 ## Recording beats
 
 1. Open the menu-bar app and explain the two surfaces: full panel for setup/proof, floating bar for quick command entry.
-2. Show **Setup + Permissions**. Explain that macOS permissions are granted post-install by the user, not silently by the app.
-3. Point to the Doctor checklist: outputs, zip/unzip, network, DOCX converter/mock mode, Spotify, Apple Events, Accessibility, Screen Recording, Vision OCR, and local Codex/Claude understanding connectors. Mention the Familiar-style flow: silent check, explicit request, open the exact Privacy pane, poll/re-check when the user returns, and nudge if macOS still has not granted access.
-4. For Screen Recording, explain that the app does not trust OS status alone; it must create a real probe screenshot under the managed workspace before Doctor marks capture ready.
+2. Show **Core Setup**. Explain that the assignment path only needs folder access, managed outputs, zip/unzip, network, and DOCX converter/mock mode.
+3. Point to the Doctor checklist: outputs, readable folder whitelist, zip/unzip, Hacker News network, and DOCX converter/mock mode. Mention that Spotify/OCR permissions are optional advanced capabilities, not required for grading.
+4. Open Settings briefly and show that advanced app-control/OCR permissions are separated under **Advanced Capabilities**.
 5. Click **Demo Data** and point out that sample inputs are created under managed outputs.
 6. Click **Continue** to show the normal agent panel.
 7. Optional speed beat: press **Control+Space** to show the floating bar, type or paste a high-confidence prompt, and point out that it uses the same verified agent pipeline as the full panel.
@@ -37,10 +37,7 @@
 11. Run a no-write generic action:
    - Use `open outputs folder`.
    - Explain this lane is intentionally labeled differently because it verifies macOS accepted the open request, not an artifact.
-12. Optional bonus if permissions are ready:
-    - `play Shoot to Thrill on Spotify`
-    - `export first 10 Spotify liked songs to csv`
-    - For visual extraction, show the preview-first card, OCR vs semantic confidence, rejected OCR/retry guidance when needed, and **Save CSV** or **Save Anyway**.
+12. Optional bonus: mention dynamic file workflows, Spotify playback, and visual extraction as capability packs, but keep the recorded happy path on the three assignment tasks.
 13. Close with architecture:
     - SwiftUI input from either surface -> shared AgentPanelModel -> AgentRunner -> IntentAnalysis + ExecutionPlan -> auto-run if safe/high-confidence or clarify/block -> native action -> verifier -> Truth Card.
-    - Safety model: allowlisted capabilities, path policy, managed outputs, local CLI understanding only, no arbitrary shell/model-generated UI actions.
+    - Safety model: allowlisted capabilities, path policy, managed outputs, core preflight, optional advanced permissions, no arbitrary shell/model-generated UI actions.

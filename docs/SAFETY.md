@@ -111,7 +111,7 @@ Execution starts only after **Run** is clicked.
 
 ## Preflight
 
-The app's **Doctor** button checks:
+The app's default **Doctor** button checks only core assignment readiness:
 
 - managed output folder writability
 - readable input whitelist configuration
@@ -119,15 +119,8 @@ The app's **Doctor** button checks:
 - `/usr/bin/unzip`
 - Hacker News network reachability
 - LibreOffice availability or explicit mock converter mode
-- Spotify app installation
-- Spotify playback scripting support
-- optional Spotify exact catalog-search credentials
-- local Spotify search Accessibility permission readiness
-- Spotify library extraction readiness
-- Screen Recording permission readiness for window capture, including a real probe screenshot before the check can pass
-- Apple Vision OCR availability
-- Codex CLI and Claude Code CLI installation/auth readiness for screenshot understanding
-- selected screenshot understanding mode: `Vision + Codex`, `Vision + Claude`, or `Vision-only fallback`
+
+Advanced capability checks exist for Spotify app control and visual extraction, but they are not part of first-launch core setup. When those flows explicitly request advanced permissions, the app checks Spotify, Accessibility/Automation, Screen Recording with a real probe screenshot, Apple Vision OCR, and local Codex/Claude understanding readiness as needed.
 
 ## Dependency handling
 
@@ -147,4 +140,4 @@ Mock mode writes minimal PDF-shaped files and is not a real document conversion 
 
 ## Out of scope
 
-This app does not inspect arbitrary shell commands, delete or move files, send messages, use private app data through OAuth, or execute arbitrary model-generated commands. Dynamic planning is limited to registered file actions, registered Spotify media actions, and registered Spotify visual extraction actions only. File workflow reads are limited to the user-managed Settings whitelist; writes remain limited to managed outputs/workspaces. Spotify local search is one fixed Accessibility-style UI fallback and is blocked until permission is present; Spotify Liked Songs export is a fixed screenshot/OCR/understanding fallback. Screen Recording is not considered ready until a functional capture probe writes a screenshot under the managed workspace. Local Codex/Claude subprocesses are launched with read-only, no-tools, schema-output constraints where supported. Verification must pass before success is reported.
+This app does not inspect arbitrary shell commands, delete or move files, send messages, use private app data through OAuth, or execute arbitrary model-generated commands. Dynamic planning is limited to registered file actions and optional registered advanced capabilities. File workflow reads are limited to the user-managed Settings whitelist; writes remain limited to managed outputs/workspaces. Advanced Spotify local search is one fixed Accessibility-style UI fallback and is blocked until permission is present; advanced Spotify Liked Songs export is a fixed screenshot/OCR/understanding fallback. Screen Recording is not considered ready until a functional capture probe writes a screenshot under the managed workspace. Local Codex/Claude subprocesses are launched with read-only, no-tools, schema-output constraints where supported. Verification must pass before success is reported.

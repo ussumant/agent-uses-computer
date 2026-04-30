@@ -175,8 +175,11 @@ public final class AgentRunner {
         )
     }
 
-    public func runDoctor(networkCheck: @escaping Doctor.NetworkCheck = Doctor.defaultNetworkCheck) async -> DoctorReport {
-        await Doctor(context: context, networkCheck: networkCheck).run()
+    public func runDoctor(
+        includeAdvanced: Bool = false,
+        networkCheck: @escaping Doctor.NetworkCheck = Doctor.defaultNetworkCheck
+    ) async -> DoctorReport {
+        await Doctor(context: context, networkCheck: networkCheck).run(includeAdvanced: includeAdvanced)
     }
 
     public func createDemoData() throws -> DemoDataSet {

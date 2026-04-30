@@ -498,13 +498,32 @@ final class AgentCoreTests: XCTestCase {
         XCTAssertTrue(docCheck.message.contains("LibreOffice is missing"))
     }
 
-    func testDoctorIncludesOnboardingPermissionChecks() async throws {
+    func testDoctorDefaultsToCoreAssignmentChecks() async throws {
         let root = try makeTempRoot()
         let report = await Doctor(context: makeContext(root: root), networkCheck: { true }).run()
         let ids = Set(report.checks.map(\.id))
 
         XCTAssertTrue(ids.contains("output-folder"))
         XCTAssertTrue(ids.contains("readable-whitelist"))
+        XCTAssertTrue(ids.contains("zip"))
+        XCTAssertTrue(ids.contains("unzip"))
+        XCTAssertTrue(ids.contains("network"))
+        XCTAssertTrue(ids.contains("doc-converter"))
+
+        XCTAssertFalse(ids.contains("apple-events"))
+        XCTAssertFalse(ids.contains("spotify-ui-automation"))
+        XCTAssertFalse(ids.contains("screen-recording"))
+        XCTAssertFalse(ids.contains("vision-ocr"))
+        XCTAssertFalse(ids.contains("understanding-codex"))
+        XCTAssertFalse(ids.contains("understanding-claude"))
+        XCTAssertFalse(ids.contains("understanding-mode"))
+    }
+
+    func testAdvancedDoctorIncludesOptionalCapabilityChecks() async throws {
+        let root = try makeTempRoot()
+        let report = await Doctor(context: makeContext(root: root), networkCheck: { true }).run(includeAdvanced: true)
+        let ids = Set(report.checks.map(\.id))
+
         XCTAssertTrue(ids.contains("apple-events"))
         XCTAssertTrue(ids.contains("spotify-ui-automation"))
         XCTAssertTrue(ids.contains("screen-recording"))
@@ -567,7 +586,7 @@ final class AgentCoreTests: XCTestCase {
             )
         )
 
-        let report = await Doctor(context: context, networkCheck: { true }).run()
+        let report = await Doctor(context: context, networkCheck: { true }).run(includeAdvanced: true)
         let check = try XCTUnwrap(report.checks.first { $0.id == "screen-recording" })
 
         XCTAssertNotEqual(check.status, .passed)
@@ -589,7 +608,7 @@ final class AgentCoreTests: XCTestCase {
             )
         )
 
-        let report = await Doctor(context: context, networkCheck: { true }).run()
+        let report = await Doctor(context: context, networkCheck: { true }).run(includeAdvanced: true)
         let check = try XCTUnwrap(report.checks.first { $0.id == "screen-recording" })
 
         XCTAssertEqual(check.status, .passed)
@@ -924,7 +943,7 @@ final class AgentCoreTests: XCTestCase {
                 root: root,
                 permissionChecker: FakeMacPermissionChecker(accessibilityTrusted: false)
             )
-        ).runDoctor()
+        ).runDoctor(includeAdvanced: true)
 
         let check = try XCTUnwrap(report.checks.first { $0.id == "spotify-ui-automation" })
         XCTAssertEqual(check.status, .warning)
