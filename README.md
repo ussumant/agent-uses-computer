@@ -2,6 +2,12 @@
 
 Minimal macOS agent for Project 1: it turns natural-language requests into verified native actions from either the full menu-bar panel or a lightweight floating command bar.
 
+## Download the app
+
+**[Download AgentUsesComputer.dmg](https://github.com/ussumant/agent-uses-computer/releases/download/v0.1-demo/AgentUsesComputer.dmg)**
+
+Open the DMG, drag `auc.app` to Applications, then launch it from Applications. The app is signed to run locally, not Apple-notarized; on another Mac, use right-click **Open** if Gatekeeper blocks the first launch.
+
 The submission path focuses on the three assignment tasks: zip the largest files in a folder, convert `.docx` files to `.pdf`, and save the top Hacker News headlines to Markdown. Advanced experiments such as Spotify playback and screenshot/OCR extraction are optional capability packs and are not required for the core demo.
 
 It does not allow Claude Code, Codex, arbitrary shell commands, or open-ended GUI computer use to execute Mac actions. The app prepares and validates an Intent + Plan in the background, auto-runs high-confidence safe plans, writes only to a managed output folder, and verifies artifacts before calling tasks complete.
