@@ -5,6 +5,7 @@
 //  Top-level switcher: renders the right child view based on BarStateMachine.state.
 //
 
+import AppKit
 import SwiftUI
 
 struct FloatingBarView: View {
@@ -95,6 +96,18 @@ struct FloatingBarView: View {
         .onPreferenceChange(FloatingBarContentSizeKey.self) { size in
             onContentSizeChange(size)
         }
+        .background(
+            EscapeKeyMonitor(
+                isEnabled: handlesEscape,
+                onEscape: { bar.hide() }
+            )
+            .frame(width: 0, height: 0)
+        )
+    }
+
+    private var handlesEscape: Bool {
+        if case .minimised = bar.state { return false }
+        return true
     }
 
     private func clarificationOptions(for task: PreparedTask) -> [ClarificationOption] {
@@ -174,5 +187,59 @@ private struct FloatingBarContentSizeKey: PreferenceKey {
 
     static func reduce(value: inout CGSize, nextValue: () -> CGSize) {
         value = nextValue()
+    }
+}
+
+private struct EscapeKeyMonitor: NSViewRepresentable {
+    let isEnabled: Bool
+    let onEscape: () -> Void
+
+    func makeCoordinator() -> Coordinator {
+        Coordinator()
+    }
+
+    func makeNSView(context: Context) -> NSView {
+        let view = NSView(frame: .zero)
+        context.coordinator.update(isEnabled: isEnabled, onEscape: onEscape)
+        return view
+    }
+
+    func updateNSView(_ nsView: NSView, context: Context) {
+        context.coordinator.update(isEnabled: isEnabled, onEscape: onEscape)
+    }
+
+    static func dismantleNSView(_ nsView: NSView, coordinator: Coordinator) {
+        coordinator.stop()
+    }
+
+    final class Coordinator {
+        private var monitor: Any?
+        private var isEnabled = false
+        private var onEscape: () -> Void = {}
+
+        func update(isEnabled: Bool, onEscape: @escaping () -> Void) {
+            self.isEnabled = isEnabled
+            self.onEscape = onEscape
+
+            if monitor == nil {
+                monitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] event in
+                    guard let self else { return event }
+                    guard self.isEnabled, event.keyCode == 53 else { return event }
+                    self.onEscape()
+                    return nil
+                }
+            }
+        }
+
+        func stop() {
+            if let monitor {
+                NSEvent.removeMonitor(monitor)
+                self.monitor = nil
+            }
+        }
+
+        deinit {
+            stop()
+        }
     }
 }
