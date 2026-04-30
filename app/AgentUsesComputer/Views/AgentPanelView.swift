@@ -145,6 +145,8 @@ struct AgentPanelView: View {
             .padding(18)
         }
         .frame(width: 460, height: 680)
+        .background(DesignTokens.Colors.backgroundSurface)
+        .tint(DesignTokens.Colors.primaryLight)
         .onAppear {
             promptFocused = true
             model.runFirstLaunchDoctorIfNeeded()
@@ -160,18 +162,19 @@ struct AgentPanelView: View {
                 HStack(spacing: 8) {
                     Text("Agent Uses Computer")
                         .font(.headline)
+                        .foregroundStyle(DesignTokens.Colors.n900)
                     if model.isDemoMode {
                         Text("Demo Mode")
                             .font(.caption2.weight(.semibold))
-                            .foregroundStyle(.blue)
+                            .foregroundStyle(DesignTokens.Colors.primaryLight)
                             .padding(.horizontal, 7)
                             .padding(.vertical, 2)
-                            .background(.blue.opacity(0.12), in: Capsule())
+                            .background(DesignTokens.Colors.primary.opacity(0.16), in: Capsule())
                     }
                 }
                 Text("Ask, act, verify, show proof.")
                     .font(.caption)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(DesignTokens.Colors.n600)
             }
 
             Spacer()
@@ -217,14 +220,37 @@ struct AgentPanelView: View {
     private var promptField: some View {
         HStack(spacing: 8) {
             TextField("Find the 3 largest files in ~/Downloads and zip them", text: $model.prompt)
-                .textFieldStyle(.roundedBorder)
+                .textFieldStyle(.plain)
+                .font(DesignTokens.Typography.body(14))
+                .foregroundStyle(DesignTokens.Colors.n900)
+                .tint(DesignTokens.Colors.primaryLight)
+                .padding(.horizontal, 12)
+                .frame(height: 36)
+                .background(
+                    RoundedRectangle(cornerRadius: 10)
+                        .fill(DesignTokens.Colors.backgroundElevated.opacity(0.78))
+                )
+                .overlay {
+                    RoundedRectangle(cornerRadius: 10)
+                        .stroke(
+                            promptFocused ? DesignTokens.Colors.primary.opacity(0.85) : DesignTokens.Colors.borderMedium,
+                            lineWidth: promptFocused ? 1.5 : 0.75
+                        )
+                }
                 .focused($promptFocused)
                 .onSubmit(submitPrompt)
 
             Button(action: submitPrompt) {
                 Image(systemName: "play.fill")
+                    .frame(width: 32, height: 32)
             }
             .disabled(!model.canSubmit)
+            .buttonStyle(.plain)
+            .foregroundStyle(model.canSubmit ? DesignTokens.Colors.backgroundVoid : DesignTokens.Colors.n500)
+            .background(
+                RoundedRectangle(cornerRadius: 8)
+                    .fill(model.canSubmit ? DesignTokens.Colors.primaryLight : DesignTokens.Colors.n300.opacity(0.55))
+            )
             .help("Run. The app prepares and checks safety in the background.")
         }
     }
@@ -259,6 +285,7 @@ struct AgentPanelView: View {
                     .controlSize(.small)
             }
         }
+        .foregroundStyle(DesignTokens.Colors.n700)
     }
 }
 
@@ -592,7 +619,11 @@ private struct SettingsSection<Content: View>: View {
             content
         }
         .padding(12)
-        .background(.thinMaterial, in: RoundedRectangle(cornerRadius: 8))
+        .background(DesignTokens.Colors.backgroundElevated.opacity(0.72), in: RoundedRectangle(cornerRadius: 8))
+        .overlay {
+            RoundedRectangle(cornerRadius: 8)
+                .stroke(DesignTokens.Colors.borderSubtle)
+        }
     }
 }
 
@@ -661,7 +692,7 @@ private struct SetupPermissionsView: View {
             HStack(alignment: .top, spacing: 10) {
                 Image(systemName: "checklist.checked")
                     .font(.title3.weight(.semibold))
-                    .foregroundStyle(.blue)
+                    .foregroundStyle(DesignTokens.Colors.primaryLight)
                 VStack(alignment: .leading, spacing: 3) {
                     Text("Setup + Permissions")
                         .font(.subheadline.weight(.semibold))
@@ -742,10 +773,10 @@ private struct SetupPermissionsView: View {
                 .textSelection(.enabled)
         }
         .padding(12)
-        .background(.blue.opacity(0.07), in: RoundedRectangle(cornerRadius: 8))
+        .background(DesignTokens.Colors.primary.opacity(0.08), in: RoundedRectangle(cornerRadius: 8))
         .overlay {
             RoundedRectangle(cornerRadius: 8)
-                .stroke(.blue.opacity(0.20))
+                .stroke(DesignTokens.Colors.primary.opacity(0.20))
         }
     }
 }
@@ -889,7 +920,11 @@ private struct IntentPlanCard: View {
             }
         }
         .padding(12)
-        .background(.thinMaterial, in: RoundedRectangle(cornerRadius: 8))
+        .background(DesignTokens.Colors.backgroundElevated.opacity(0.72), in: RoundedRectangle(cornerRadius: 8))
+        .overlay {
+            RoundedRectangle(cornerRadius: 8)
+                .stroke(DesignTokens.Colors.borderSubtle)
+        }
     }
 }
 
@@ -1267,10 +1302,10 @@ private struct ExtractionPreviewCard: View {
             }
         }
         .padding(12)
-        .background(.blue.opacity(0.07), in: RoundedRectangle(cornerRadius: 8))
+        .background(DesignTokens.Colors.primary.opacity(0.08), in: RoundedRectangle(cornerRadius: 8))
         .overlay {
             RoundedRectangle(cornerRadius: 8)
-                .stroke(.blue.opacity(0.18))
+                .stroke(DesignTokens.Colors.primary.opacity(0.18))
         }
     }
 
@@ -1475,7 +1510,11 @@ private struct DoctorReportView: View {
             }
         }
         .padding(12)
-        .background(.thinMaterial, in: RoundedRectangle(cornerRadius: 8))
+        .background(DesignTokens.Colors.backgroundElevated.opacity(0.72), in: RoundedRectangle(cornerRadius: 8))
+        .overlay {
+            RoundedRectangle(cornerRadius: 8)
+                .stroke(DesignTokens.Colors.borderSubtle)
+        }
     }
 
     private func symbol(for status: DoctorCheckStatus) -> String {
@@ -1531,7 +1570,11 @@ private struct DemoDataView: View {
             DemoPromptButton(title: "Hacker News", prompt: dataSet.hackerNewsPrompt, usePrompt: usePrompt)
         }
         .padding(12)
-        .background(.blue.opacity(0.07), in: RoundedRectangle(cornerRadius: 8))
+        .background(DesignTokens.Colors.primary.opacity(0.08), in: RoundedRectangle(cornerRadius: 8))
+        .overlay {
+            RoundedRectangle(cornerRadius: 8)
+                .stroke(DesignTokens.Colors.primary.opacity(0.20))
+        }
     }
 }
 

@@ -98,23 +98,6 @@ final class BarStateMachine: ObservableObject {
     // MARK: - Combine bindings
 
     private func bind() {
-        // Two-way bind prompt
-        model.$prompt
-            .receive(on: DispatchQueue.main)
-            .sink { [weak self] new in
-                guard let self else { return }
-                if self.prompt != new { self.prompt = new }
-            }
-            .store(in: &cancellables)
-
-        $prompt
-            .receive(on: DispatchQueue.main)
-            .sink { [weak self] new in
-                guard let self else { return }
-                if self.model.prompt != new { self.model.prompt = new }
-            }
-            .store(in: &cancellables)
-
         // Recompute state from model's published properties
         Publishers.CombineLatest4(
             model.$preparedTask,
@@ -212,7 +195,7 @@ final class BarStateMachine: ObservableObject {
     private func reviewReason(for task: PreparedTask) -> String {
         if let analysis = task.intentAnalysis {
             if !analysis.missingSlots.isEmpty {
-                return "Needs: \(analysis.missingSlots.joined(separator: ", "))"
+                return humanMissingSlotMessage(analysis.missingSlots)
             }
             if analysis.recommendedAction == .clarify {
                 return "Needs clarification in the full panel."
@@ -225,6 +208,37 @@ final class BarStateMachine: ObservableObject {
             }
         }
         return task.safetyWarnings.first ?? "Open the full panel to review this plan."
+    }
+
+    private func humanMissingSlotMessage(_ slots: [String]) -> String {
+        let labels = slots.map(humanMissingSlotLabel)
+        if labels.count == 1, let first = labels.first {
+            return "Needs \(first)."
+        }
+        return "Needs \(labels.joined(separator: ", "))."
+    }
+
+    private func humanMissingSlotLabel(_ slot: String) -> String {
+        switch slot {
+        case "trackQuery":
+            return "a song name"
+        case "folderPath", "folder", "path":
+            return "a folder path"
+        case "count":
+            return "how many items"
+        case "app":
+            return "an app name"
+        default:
+            return splitCamelCase(slot).lowercased()
+        }
+    }
+
+    private func splitCamelCase(_ value: String) -> String {
+        value.replacingOccurrences(
+            of: "([a-z0-9])([A-Z])",
+            with: "$1 $2",
+            options: .regularExpression
+        )
     }
 
     private func transition(to new: BarState) {

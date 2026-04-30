@@ -88,7 +88,7 @@ struct IdleBarView: View {
     @ViewBuilder
     private func previewRow(task: PreparedTask) -> some View {
         HStack(spacing: 10) {
-            recipeChip(name: task.recipeName)
+            recipeChip(name: displayName(for: task))
 
             Text(summaryText(for: task))
                 .font(DesignTokens.Typography.body(13))
@@ -119,6 +119,33 @@ struct IdleBarView: View {
         .padding(.horizontal, DesignTokens.Spacing.lg)
         .padding(.vertical, 12)
         .background(DesignTokens.Colors.primary.opacity(0.04))
+    }
+
+    private func displayName(for task: PreparedTask) -> String {
+        switch task.recipeName {
+        case "PlanningClarification":
+            return "Needs a detail"
+        case "LargestFilesZip":
+            return "Zip largest files"
+        case "DocxToPdf":
+            return "Convert DOCX"
+        case "HackerNewsToMarkdown":
+            return "Save HN digest"
+        case "DynamicFileWorkflow":
+            return "File workflow"
+        case "MediaPlayback":
+            return "Spotify playback"
+        case "VisualExtraction":
+            return "Visual export"
+        case "GenericMacAction":
+            return "Mac action"
+        default:
+            return task.recipeName.replacingOccurrences(
+                of: "([a-z0-9])([A-Z])",
+                with: "$1 $2",
+                options: .regularExpression
+            )
+        }
     }
 
     @ViewBuilder

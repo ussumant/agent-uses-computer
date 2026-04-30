@@ -2,11 +2,9 @@
 //  DesignTokens.swift
 //  AgentUsesComputer
 //
-//  Vendored from Workflow Recorder's Design System v2.0
-//  (Void Chrome + Violet + Pixel — 2025-11-23).
-//  Trimmed to what the floating bar needs: colors, spacing, radius, animation,
-//  typography helpers. Drop chrome-gradient buttons / record-button stuff that
-//  don't apply to this app.
+//  Shared Agent Uses Computer visual system.
+//  Used by both the full panel and the floating command bar so they read as one
+//  product surface instead of two stitched-together prototypes.
 //
 
 import SwiftUI
