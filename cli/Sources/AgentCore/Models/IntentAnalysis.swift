@@ -22,6 +22,7 @@ public enum IntentCategory: String, Codable, Equatable {
     case mediaPlayback
     case visualExtraction
     case genericMacAction
+    case toolPlanner
     case unsupported
 }
 
@@ -73,7 +74,15 @@ public struct IntentAnalysis: Codable, Equatable {
     }
 
     public var canExecute: Bool {
-        confidenceBand == .high
+        if category == .toolPlanner {
+            return confidence >= 0.50
+                && missingSlots.isEmpty
+                && riskLevel != .high
+                && riskLevel != .blocked
+                && recommendedAction == .run
+        }
+
+        return confidenceBand == .high
             && missingSlots.isEmpty
             && riskLevel != .high
             && riskLevel != .blocked

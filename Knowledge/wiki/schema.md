@@ -23,6 +23,7 @@ Source of truth for wiki structure. Edit between compiles to rename, merge, or c
 | `inspirations-interface-and-notch` | Wispr, DynamicNotchKit, boring.notch, Dynamic Island, Strava, Linear, Vercel, Cowork | active |
 | `open-questions-and-decisions` | Locked decisions table (LD-1 through LD-7) + active open questions index | active |
 | `user-story-and-flow` | M4 happy-path walkthrough + 8 architectural pressure points | active (new in r2) |
+| `distill-company-thesis` | Company-level evolution from Workflow Recorder to Distill: repetitive work into reliable AI agents, operator workflows, skills/evals, YC framing, design-partner learnings | active (new in r3) |
 
 ## Concepts
 
@@ -52,3 +53,4 @@ Source of truth for wiki structure. Edit between compiles to rename, merge, or c
 
 - **2026-04-29 (r1)**: Initial schema generated from 16 topics, 3 concepts. Sources: docs/THINKING.md, docs/INSPIRATIONS.md, docs/SAFETY.md, README.md, CLAUDE.md.
 - **2026-04-29 (r2)**: Added topic `user-story-and-flow` (new). Marked `capsule-and-floating-ui` as **superseded** by LD-2 (notch IS the capsule). Updated all topics affected by LD-1 through LD-7. Added `docs/research/codex-vs-claude-cowork.md` as new source. Three new INSPIRATIONS entries (research brief link, HN-via-Chrome narrative, Clicky). 7 BIG / 6 MEDIUM / 5 MINOR articles updated; concepts updated.
+- **2026-05-05 (r3)**: Added topic `distill-company-thesis` to preserve the renamed company thesis, YC pitch language, user/wedge decisions, Nish design-partner insights, progress proof points, business model, and product architecture implications.

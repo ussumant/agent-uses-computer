@@ -17,7 +17,8 @@ enum BarState: Equatable {
     case understanding(prompt: String)
     case planned(PreparedTask)
     case needsReview(PreparedTask, reason: String)
-    case running(stage: Int, total: Int, labels: [String])
+    case permissionRequired(PreparedTask, TaskEvent)
+    case running(stage: Int, total: Int, labels: [String], events: [TaskEvent])
     case previewReady(ExtractionPreview)
     case done(TaskRunSummary)
     case refused(prompt: String, reason: String)
@@ -32,8 +33,10 @@ enum BarState: Equatable {
             return a.id == b.id
         case let (.needsReview(a, reasonA), .needsReview(b, reasonB)):
             return a.id == b.id && reasonA == reasonB
-        case let (.running(s1, t1, labels1), .running(s2, t2, labels2)):
-            return s1 == s2 && t1 == t2 && labels1 == labels2
+        case let (.permissionRequired(taskA, eventA), .permissionRequired(taskB, eventB)):
+            return taskA.id == taskB.id && eventA == eventB
+        case let (.running(s1, t1, labels1, events1), .running(s2, t2, labels2, events2)):
+            return s1 == s2 && t1 == t2 && labels1 == labels2 && events1 == events2
         case let (.previewReady(a), .previewReady(b)):
             return a.id == b.id
         case let (.done(a), .done(b)):
@@ -49,7 +52,22 @@ enum BarState: Equatable {
 final class BarStateMachine: ObservableObject {
     @Published private(set) var state: BarState = .minimised
     @Published private(set) var elapsedSeconds: Double = 0
+    @Published private(set) var activeContextItem: RecentContextItem?
+    @Published private(set) var activeTaskThread: TaskThread?
+    @Published private(set) var isFollowUpMode = false
     @Published var prompt: String = ""
+    @Published var yoloModeEnabled: Bool = true {
+        didSet {
+            if model.yoloModeEnabled != yoloModeEnabled {
+                model.yoloModeEnabled = yoloModeEnabled
+            }
+        }
+    }
+
+    var isMinimised: Bool {
+        if case .minimised = state { return true }
+        return false
+    }
 
     /// Set when running starts, drives the elapsed counter.
     private var runStartedAt: Date?
@@ -59,7 +77,7 @@ final class BarStateMachine: ObservableObject {
     private var cancellables: Set<AnyCancellable> = []
 
     /// Auto-dismiss back to minimised after Done state holds for this long.
-    var autoDismissAfter: TimeInterval = 4.0
+    var autoDismissAfter: TimeInterval = 12.0
     private var autoDismissTask: Task<Void, Never>?
 
     init(model: AgentPanelModel) {
@@ -86,7 +104,25 @@ final class BarStateMachine: ObservableObject {
         guard !draft.isEmpty else { return }
 
         model.prompt = draft
+        model.isFollowUpMode = isFollowUpMode || activeTaskThread != nil
         model.submitPrompt()
+    }
+
+    func submitFollowUp() {
+        model.isFollowUpMode = true
+        isFollowUpMode = true
+        guard activeContextItem != nil || activeTaskThread != nil else { return }
+        submit()
+    }
+
+    func runAnyway() {
+        let draft = prompt.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !draft.isEmpty else { return }
+
+        model.prompt = draft
+        model.yoloModeEnabled = yoloModeEnabled
+        model.selectedRiskOverride = model.effectiveRiskOverride
+        model.runAnywayWithRiskOverride()
     }
 
     /// Cancel the current prepare/run/save operation.
@@ -94,10 +130,40 @@ final class BarStateMachine: ObservableObject {
         model.cancelCurrentRun()
     }
 
+    func confirmPermission() {
+        cancelAutoDismiss()
+        model.confirmPendingSend()
+    }
+
+    func cancelPermission() {
+        cancelAutoDismiss()
+        model.cancelPendingSend()
+    }
+
     func edit(prompt originalPrompt: String) {
         cancelAutoDismiss()
         prompt = originalPrompt
         model.reset()
+        state = .idle
+    }
+
+    func askFollowUp(draft: String = "") {
+        cancelAutoDismiss()
+        prompt = draft
+        model.startFollowUp(draft: draft)
+        state = .idle
+    }
+
+    func detachActiveContext() {
+        model.detachActiveContext()
+        isFollowUpMode = false
+    }
+
+    func closeTaskThread() {
+        cancelAutoDismiss()
+        model.closeActiveTaskThread()
+        isFollowUpMode = false
+        activeTaskThread = nil
         state = .idle
     }
 
@@ -136,6 +202,35 @@ final class BarStateMachine: ObservableObject {
             self?.recomputeState()
         }
         .store(in: &cancellables)
+
+        model.$yoloModeEnabled
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] enabled in
+                guard let self, self.yoloModeEnabled != enabled else { return }
+                self.yoloModeEnabled = enabled
+            }
+            .store(in: &cancellables)
+
+        model.$activeContextItem
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] item in
+                self?.activeContextItem = item
+            }
+            .store(in: &cancellables)
+
+        model.$activeTaskThread
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] thread in
+                self?.activeTaskThread = thread
+            }
+            .store(in: &cancellables)
+
+        model.$isFollowUpMode
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] enabled in
+                self?.isFollowUpMode = enabled
+            }
+            .store(in: &cancellables)
     }
 
     private func recomputeState() {
@@ -163,7 +258,11 @@ final class BarStateMachine: ObservableObject {
 
         if let summary = model.runSummary {
             transition(to: .done(summary))
-            scheduleAutoDismiss()
+            if shouldAutoDismissDone(summary) {
+                scheduleAutoDismiss()
+            } else {
+                cancelAutoDismiss()
+            }
             return
         }
 
@@ -172,11 +271,19 @@ final class BarStateMachine: ObservableObject {
             return
         }
 
+        if let task = model.preparedTask,
+           let confirmation = model.pendingConfirmationEvent,
+           model.canConfirmPendingSend {
+            transition(to: .permissionRequired(task, confirmation))
+            cancelAutoDismiss()
+            return
+        }
+
         if model.isRunning {
             let labels = runningStageLabels()
             let stages = max(labels.count, 1)
             let stage = currentStageIndex()
-            transition(to: .running(stage: stage, total: stages, labels: labels))
+            transition(to: .running(stage: stage, total: stages, labels: labels, events: model.events))
             startElapsedTickerIfNeeded()
             return
         }
@@ -301,6 +408,13 @@ final class BarStateMachine: ObservableObject {
     }
 
     // MARK: - Auto-dismiss after Done
+
+    private func shouldAutoDismissDone(_ summary: TaskRunSummary) -> Bool {
+        guard summary.succeeded else { return true }
+        return summary.primaryArtifactPaths.isEmpty
+            && !summary.contextItems.contains { $0.kind.canBecomeActiveContext }
+            && activeTaskThread == nil
+    }
 
     private func scheduleAutoDismiss() {
         cancelAutoDismiss()

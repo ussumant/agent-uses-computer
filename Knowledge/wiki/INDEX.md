@@ -1,7 +1,7 @@
 # agent-uses-computer Knowledge Base
 
-Last compiled: 2026-04-29 (r2 — iterative recompile)
-Total topics: 17 (1 superseded) | Total concepts: 3 | Total sources: 6 substantive markdown files
+Last compiled: 2026-05-05 (r3 - Distill company thesis import)
+Total topics: 19 (1 superseded) | Total concepts: 3 | Total sources: 8 substantive knowledge inputs
 
 ## Topics
 
@@ -24,6 +24,8 @@ Total topics: 17 (1 superseded) | Total concepts: 3 | Total sources: 6 substanti
 | [[topics/inspirations-interface-and-notch]] | inspirations interface, Wispr Flow, boring.notch, DynamicNotchKit, Dynamic Island, Strava, Linear | 2 | 2026-04-29 r2 | active |
 | [[topics/open-questions-and-decisions]] | decisions, open questions, locked, LD-1, LD-2, LD-3, LD-4, LD-5, LD-6, LD-7, active jam | 1 | 2026-04-29 r2 | active |
 | [[topics/user-story-and-flow]] | user story, flow, M4 happy path, 30-second loop, killer demo, pressure points | 1 | 2026-04-29 r2 | **new** |
+| [[topics/distill-company-thesis]] | Distill, company thesis, Workflow Recorder evolution, repetitive work to agents, operator workflows, YC pitch | 6 | 2026-05-05 r3 | active |
+| [[topics/tasks-and-updates]] | tasks, updates, AUC, intake, running log, follow-ups | 1 | 2026-05-06 manual | active |
 
 ## Concepts
 
@@ -36,4 +38,6 @@ Total topics: 17 (1 superseded) | Total concepts: 3 | Total sources: 6 substanti
 ## Recent Changes
 
 - **2026-04-29 (r2)**: Iterative recompile after evening jam session locked LD-1 through LD-7. Major shifts: notch IS the capsule (LD-2), recipes are L2 contracts (LD-1), Cowork two-mode permission UX (LD-3), `preferred_lane` per recipe (LD-4), Truth Strip live render (LD-5), killer demo line (LD-6), user story locked (LD-7). Added new topic `user-story-and-flow`. Marked `capsule-and-floating-ui` as superseded. Folded in Codex/Cowork research brief, HN-via-Chrome narrative, and Clicky.
+- **2026-05-05 (r3)**: Added `distill-company-thesis` to capture the product/company evolution from Workflow Recorder into Distill. Locked current pitch direction: "Distill turns repetitive work into reliable AI agents." Added YC framing, first-user wedge, Nish design-partner learnings, progress proof points, terminology guidance, and architecture implications.
+- **2026-05-06 (manual)**: Added `tasks-and-updates` as the running AUC intake log for tasks, updates, raw dumps, decisions, and follow-ups.
 - **2026-04-29 (r1)**: Initial compile. 16 topic articles, 3 concept articles, schema generated. All sources from 2026-04-28 to 2026-04-29 — early planning stage.

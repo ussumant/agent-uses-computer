@@ -112,7 +112,7 @@ public final class PlanningPipeline {
             normalizedIntent: task.recipeName,
             category: category,
             reasons: [
-                "Matched an allowlisted deterministic V1 recipe.",
+                "Matched an allowlisted legacy deterministic workflow.",
                 "Required inputs were resolved during dry run."
             ],
             riskLevel: task.outputPaths.isEmpty ? .low : .medium
@@ -129,10 +129,10 @@ public final class PlanningPipeline {
 
         let plan = ExecutionPlan(
             title: task.recipeName,
-            summary: task.dryRunSummary.first ?? "Run deterministic recipe.",
+            summary: task.dryRunSummary.first ?? "Run deterministic workflow.",
             steps: steps,
             expectedOutputs: task.outputPaths.map(\.path),
-            verifierExpectations: ["The existing recipe verifier must pass before completion."],
+            verifierExpectations: ["The existing workflow verifier must pass before completion."],
             riskNotes: task.safetyWarnings
         )
 

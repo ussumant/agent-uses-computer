@@ -15,7 +15,7 @@ extension AgentError: LocalizedError {
     public var errorDescription: String? {
         switch self {
         case .unsupportedPrompt:
-            "No verified recipe for that task yet."
+            "No verified planner workflow for that task yet."
         case let .unsupportedPromptWithSuggestion(message):
             message
         case let .invalidPrompt(message),

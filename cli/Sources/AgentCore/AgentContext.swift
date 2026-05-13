@@ -64,8 +64,10 @@ public struct AgentContext {
     }
 
     public static func live() -> AgentContext {
-        let home = FileManager.default.homeDirectoryForCurrentUser
-        let root = home.appendingPathComponent("AgentUsesComputer", isDirectory: true)
+        live(stateRoot: Self.applicationSupportRoot())
+    }
+
+    public static func live(stateRoot root: URL) -> AgentContext {
         let outputRoot = root.appendingPathComponent("Outputs", isDirectory: true)
         let mockDocuments = ProcessInfo.processInfo.environment["AGENT_USES_COMPUTER_MOCK_DOC_CONVERSION"] == "1"
             || ProcessInfo.processInfo.arguments.contains("--demo-mode")
@@ -92,6 +94,12 @@ public struct AgentContext {
             allowedReadRoots: SafetySettingsStore.allowedReadRoots(outputRoot: outputRoot),
             csvWriter: CSVWriter()
         )
+    }
+
+    public static func applicationSupportRoot(fileManager: FileManager = .default) -> URL {
+        let base = fileManager.urls(for: .applicationSupportDirectory, in: .userDomainMask).first
+            ?? fileManager.homeDirectoryForCurrentUser.appendingPathComponent("Library/Application Support", isDirectory: true)
+        return base.appendingPathComponent("com.sumant.AgentUsesComputer", isDirectory: true)
     }
 
     public func ensureManagedDirectories() throws {

@@ -1,5 +1,30 @@
 # Wiki Compile Log
 
+## 2026-05-06 (manual - AUC task/update log)
+
+**Method:** lightweight manual topic creation.
+**New topics:** tasks-and-updates
+**Status changes:** none.
+
+**Summary:**
+- Created a running task/update intake log for Agent Uses Computer / AUC.
+- Added the first raw intake item from Sumant.
+- Linked the topic from the wiki index.
+
+## 2026-05-05 (r3 - Distill company thesis import)
+
+**Method:** manual topic import from YC/application conversations and design-partner calls.
+**Sources scanned:** May 3 Sumant <> Harshit discussion, May 4 Sumant <> Nish call, YC application draft edits, Distill naming/one-liner discussion, Standard Intelligence FDM-1 discussion, existing agent-uses-computer principles.
+**New topics:** distill-company-thesis
+**Status changes:** none.
+
+**Summary:**
+- Captured the company evolution from Workflow Recorder to Distill.
+- Locked current one-liner: "Distill turns repetitive work into reliable AI agents."
+- Preserved the current product loop: record workflow -> extract skill/eval -> run agent -> review output -> improve next run.
+- Added Nish design-partner learnings: known-vs-unknown work, expert-vs-clone spectrum, trust by task stakes, concrete workflows to automate.
+- Added YC-safe language, business model framing, competitor map, progress proof points, and terminology guardrails.
+
 ## 2026-04-29 (r1 — initial)
 
 **Topics updated:** all (initial compile)

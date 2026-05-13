@@ -38,7 +38,7 @@ public final class OpenAIPlanClient: LLMPlanClient {
 
     public init(
         apiKey: String,
-        model: String = ProcessInfo.processInfo.environment["OPENAI_MODEL"] ?? "gpt-4o-mini",
+        model: String = PlannerCredentialStore.resolvedModel(),
         endpoint: URL = URL(string: "https://api.openai.com/v1/responses")!,
         session: URLSession = .shared
     ) {
@@ -49,7 +49,7 @@ public final class OpenAIPlanClient: LLMPlanClient {
     }
 
     public static func fromEnvironment() -> OpenAIPlanClient? {
-        guard let apiKey = ProcessInfo.processInfo.environment["OPENAI_API_KEY"], !apiKey.isEmpty else {
+        guard let apiKey = PlannerCredentialStore.configuredOpenAIAPIKey(), !apiKey.isEmpty else {
             return nil
         }
         return OpenAIPlanClient(apiKey: apiKey)

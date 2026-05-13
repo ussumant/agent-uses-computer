@@ -4,6 +4,7 @@ public enum PermissionKind: String, CaseIterable, Codable, Equatable, Identifiab
     case accessibility
     case screenRecording
     case automation
+    case contacts
     case managedFolders
 
     public var id: String { rawValue }
@@ -16,6 +17,8 @@ public enum PermissionKind: String, CaseIterable, Codable, Equatable, Identifiab
             "Screen Recording"
         case .automation:
             "Automation"
+        case .contacts:
+            "Contacts"
         case .managedFolders:
             "Files and Outputs"
         }
@@ -29,6 +32,8 @@ public enum PermissionKind: String, CaseIterable, Codable, Equatable, Identifiab
             "rectangle.on.rectangle"
         case .automation:
             "applescript"
+        case .contacts:
+            "person.crop.circle.badge.magnifyingglass"
         case .managedFolders:
             "folder.badge.gearshape"
         }
@@ -89,7 +94,31 @@ public struct PermissionFlowItem: Identifiable, Codable, Equatable {
             PermissionFlowItem(
                 kind: .managedFolders,
                 isOptional: false,
-                detail: "Required for the three core assignment tasks: read selected folders and write verified artifacts under managed outputs.",
+                detail: "Required for local file tasks: read selected folders and write verified artifacts under managed outputs or approved user folders.",
+                lastCheckedAt: now
+            ),
+            PermissionFlowItem(
+                kind: .automation,
+                isOptional: true,
+                detail: "Needed when AUC controls Messages, Mail, Finder, or other apps after your explicit confirmation.",
+                lastCheckedAt: now
+            ),
+            PermissionFlowItem(
+                kind: .accessibility,
+                isOptional: true,
+                detail: "Needed for Computer Use actions such as clicking, typing, and controlling app UI.",
+                lastCheckedAt: now
+            ),
+            PermissionFlowItem(
+                kind: .screenRecording,
+                isOptional: true,
+                detail: "Needed when AUC observes the screen for UI understanding, screenshots, and OCR.",
+                lastCheckedAt: now
+            ),
+            PermissionFlowItem(
+                kind: .contacts,
+                isOptional: true,
+                detail: "Needed to resolve names to phone numbers or emails before Messages and Mail sends.",
                 lastCheckedAt: now
             )
         ].map { ($0.kind, $0) })

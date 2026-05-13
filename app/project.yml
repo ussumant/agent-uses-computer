@@ -12,16 +12,28 @@ targets:
     info:
       path: AgentUsesComputer/Info.plist
       properties:
+        CFBundleShortVersionString: "0.3.0"
+        CFBundleVersion: "30"
         CFBundleDisplayName: auc
         LSApplicationCategoryType: public.app-category.productivity
         LSUIElement: true
-        NSAppleEventsUsageDescription: auc sends Apple Events only if you enable optional app-control capabilities. The three core assignment tasks do not require this permission.
+        NSAppleEventsUsageDescription: auc sends Apple Events only after confirmation for app-control and sharing actions such as Mail, Messages, and optional media control.
         NSDesktopFolderUsageDescription: auc reads Desktop folders only when you include them in a confirmed file workflow.
         NSDocumentsFolderUsageDescription: auc reads Documents folders only when you include them in a confirmed file workflow.
         NSDownloadsFolderUsageDescription: auc reads Downloads folders only when you include them in a confirmed file workflow.
+        NSContactsUsageDescription: auc uses Contacts only to resolve names to phone numbers or email addresses before showing a send confirmation.
         ATSApplicationFontsPath: Resources/Fonts
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.sumant.AgentUsesComputer
         PRODUCT_NAME: auc
         SWIFT_VERSION: 5.0
+      configs:
+        Release:
+          CODE_SIGN_ENTITLEMENTS: AgentUsesComputer/AgentUsesComputer.entitlements
+          CODE_SIGN_IDENTITY: Developer ID Application
+          CODE_SIGN_INJECT_BASE_ENTITLEMENTS: NO
+          CODE_SIGN_STYLE: Manual
+          DEVELOPMENT_TEAM: 9J372EUGY8
+          ENABLE_HARDENED_RUNTIME: YES
+          OTHER_CODE_SIGN_FLAGS: --timestamp

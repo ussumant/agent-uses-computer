@@ -1,72 +1,60 @@
 import Foundation
 
 public final class AgentRunner {
-    private let recipes: [any Recipe]
     private let context: AgentContext
-    private let planningPipeline: PlanningPipeline
+    private let toolPlannerExecutor: any ToolPlannerExecutor
 
     public init(
-        recipes: [any Recipe]? = nil,
         context: AgentContext = .live(),
-        llmPlanClient: (any LLMPlanClient)? = nil
+        llmPlanClient: (any LLMPlanClient)? = nil,
+        toolPlannerExecutor: any ToolPlannerExecutor = LiveToolPlannerExecutor()
     ) {
-        self.recipes = recipes ?? [
-            LargestFilesZipRecipe(),
-            DocxToPdfRecipe(),
-            HackerNewsToMarkdownRecipe(),
-            DynamicFileWorkflowRecipe(),
-            MediaPlaybackRecipe(),
-            VisualExtractionRecipe(),
-            GenericMacActionRecipe()
-        ]
         self.context = context
-        self.planningPipeline = PlanningPipeline(context: context, llmClient: llmPlanClient)
+        self.toolPlannerExecutor = toolPlannerExecutor
     }
 
-    public func prepare(prompt: String) async throws -> PreparedTask {
+    public func prepare(
+        prompt: String,
+        recentContext: [RecentContextItem] = [],
+        activeContextID: String? = nil,
+        activeTask: TaskThread? = nil,
+        riskOverride: ToolPlannerRiskOverride? = nil
+    ) async throws -> PreparedTask {
         let trimmedPrompt = prompt.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmedPrompt.isEmpty else {
             throw AgentError.invalidPrompt("Enter a task before preparing a run.")
         }
 
-        if isUnsafeOrOpenEnded(trimmedPrompt) {
-            throw AgentError.unsupportedPromptWithSuggestion(
-                "I cannot run shell commands, delete/move files, send messages, or perform open-ended app control. For V1, try a verified recipe or a safe generic action like `open my Downloads folder`, `open https://example.com`, or `search the web for Swift menu bar apps`."
-            )
-        }
-
         try context.ensureManagedDirectories()
 
-        if let clarification = planningPipeline.preflightClarificationIfNeeded(for: trimmedPrompt) {
-            return clarification
-        }
-
-        for recipe in recipes {
-            if let task = try recipe.prepare(prompt: trimmedPrompt, context: context) {
-                let category: IntentCategory = recipe.name == "GenericMacAction" ? .genericMacAction : .v1Recipe
-                let planning = PlanningPipeline.cannedPlan(for: task, category: category)
-                return task.withPlanning(
-                    intentAnalysis: planning.0,
-                    executionPlan: planning.1
-                )
-            }
-        }
-
-        if let plannedTask = try await planningPipeline.prepare(prompt: trimmedPrompt) {
-            return plannedTask
-        }
-
-        if let guidance = bestGuidance(for: trimmedPrompt) {
-            throw AgentError.unsupportedPromptWithSuggestion(guidance.message)
-        }
-
-        throw AgentError.unsupportedPrompt
+        let plan = try await toolPlannerExecutor.plan(
+            prompt: trimmedPrompt,
+            context: context,
+            recentContext: recentContext,
+            activeContextID: activeContextID,
+            activeTask: activeTask,
+            riskOverride: riskOverride
+        )
+        return try ToolPlannerTaskBuilder.makeTask(
+            prompt: trimmedPrompt,
+            plan: plan,
+            createdAt: context.dateProvider(),
+            recentContext: recentContext,
+            activeContextID: activeContextID,
+            activeTask: activeTask,
+            riskOverride: riskOverride
+        )
     }
 
     public func run(task: PreparedTask) -> AsyncStream<TaskEvent> {
         AsyncStream { continuation in
             let worker = Task {
+                var sawConfirmationRequired = false
+
                 func emit(_ event: TaskEvent) {
+                    if event.kind == .confirmationRequired {
+                        sawConfirmationRequired = true
+                    }
                     continuation.yield(event)
                 }
 
@@ -76,29 +64,34 @@ public final class AgentRunner {
                         throw AgentError.invalidPrompt("This plan needs clarification before it can run.")
                     }
 
-                    guard let recipe = recipes.first(where: { $0.name == task.recipeName }) else {
-                        throw AgentError.unsupportedPrompt
-                    }
-
                     try context.ensureManagedDirectories()
                     try Task.checkCancellation()
                     emit(TaskEvent(
                         kind: .started,
                         stage: "start",
-                        message: "Starting \(task.recipeName)",
+                        message: "Starting auc task",
                         progress: 0.0
                     ))
 
-                    let artifacts = try await recipe.run(task: task, context: context, emit: emit)
+                    let artifacts: [URL]
+                    if task.recipeName == ToolPlannerTaskBuilder.recipeName {
+                        artifacts = try await toolPlannerExecutor.run(task: task, context: context, emit: emit)
+                    } else {
+                        throw AgentError.unsupportedPromptWithSuggestion(
+                            "This build only runs validated task workflows. Please prepare the task again."
+                        )
+                    }
 
                     try Task.checkCancellation()
-                    emit(TaskEvent(
-                        kind: .completed,
-                        stage: "complete",
-                        message: "Completed \(task.recipeName)",
-                        progress: 1.0,
-                        artifactPaths: artifacts
-                    ))
+                    if !sawConfirmationRequired {
+                        emit(TaskEvent(
+                            kind: .completed,
+                            stage: "complete",
+                            message: "Completed auc task",
+                            progress: 1.0,
+                            artifactPaths: artifacts
+                        ))
+                    }
                 } catch is CancellationError {
                     emit(TaskEvent(
                         kind: .cancelled,
@@ -186,29 +179,4 @@ public final class AgentRunner {
         try DemoDataBuilder(context: context).create()
     }
 
-    private func bestGuidance(for prompt: String) -> RecipePromptGuidance? {
-        recipes
-            .compactMap { $0.descriptor.guidance(for: prompt) }
-            .sorted {
-                if $0.score == $1.score {
-                    return $0.recipeName < $1.recipeName
-                }
-                return $0.score > $1.score
-            }
-            .first
-    }
-
-    private func isUnsafeOrOpenEnded(_ prompt: String) -> Bool {
-        let patterns = [
-            #"(?i)\brm\s+-"#,
-            #"(?i)\b(delete|remove|trash|move|rename|copy)\b"#,
-            #"(?i)\b(run|execute)\s+(a\s+)?(shell|terminal|command|script)\b"#,
-            #"(?i)\b(send|reply|email|message|text)\b"#,
-            #"(?i)\b(control|click|type|press)\b"#
-        ]
-
-        return patterns.contains { pattern in
-            prompt.range(of: pattern, options: .regularExpression) != nil
-        }
-    }
 }

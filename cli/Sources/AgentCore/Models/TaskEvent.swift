@@ -5,8 +5,11 @@ public enum TaskEventKind: String, Equatable {
     case stageChanged
     case log
     case progress
+    case answer
     case verificationPassed
     case verificationFailed
+    case confirmationRequired
+    case contextUpdated
     case cancelled
     case completed
 }
@@ -18,7 +21,9 @@ public struct TaskEvent: Identifiable, Equatable {
     public let message: String
     public let progress: Double
     public let artifactPaths: [URL]
+    public let contextItems: [RecentContextItem]
     public let extractionPreview: ExtractionPreview?
+    public let metadata: [String: String]
     public let date: Date
 
     public init(
@@ -28,7 +33,9 @@ public struct TaskEvent: Identifiable, Equatable {
         message: String,
         progress: Double,
         artifactPaths: [URL] = [],
+        contextItems: [RecentContextItem] = [],
         extractionPreview: ExtractionPreview? = nil,
+        metadata: [String: String] = [:],
         date: Date = Date()
     ) {
         self.id = id
@@ -37,7 +44,9 @@ public struct TaskEvent: Identifiable, Equatable {
         self.message = message
         self.progress = progress
         self.artifactPaths = artifactPaths
+        self.contextItems = contextItems
         self.extractionPreview = extractionPreview
+        self.metadata = metadata
         self.date = date
     }
 }

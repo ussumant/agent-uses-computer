@@ -18,7 +18,15 @@ usage() {
 }
 
 stop_app() {
-  osascript -e 'quit app "auc"' >/dev/null 2>&1 || true
+  osascript -e 'quit app "auc"' >/dev/null 2>&1 &
+  local quit_pid=$!
+  for _ in {1..20}; do
+    if ! pgrep -x "$APP_NAME" >/dev/null 2>&1; then
+      break
+    fi
+    sleep 0.1
+  done
+  kill "$quit_pid" >/dev/null 2>&1 || true
   pkill -x "$APP_NAME" >/dev/null 2>&1 || true
 }
 

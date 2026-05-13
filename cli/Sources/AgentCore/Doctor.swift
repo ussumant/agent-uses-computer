@@ -1,6 +1,7 @@
 import Foundation
 #if os(macOS)
 import ApplicationServices
+import Contacts
 import CoreGraphics
 #endif
 
@@ -80,7 +81,7 @@ public struct Doctor {
             name: "Hacker News network",
             status: networkReady ? .passed : .failed,
             message: networkReady
-                ? "Network check passed for the Hacker News recipe."
+                ? "Network check passed."
                 : "Network check failed; Hacker News may not run."
         ))
 
@@ -132,7 +133,7 @@ public struct Doctor {
             id: "apple-events",
             name: "Apple Events purpose string",
             status: .passed,
-            message: "The app declares why it sends Apple Events. macOS may still ask for Automation permission on first Spotify control."
+            message: "The app declares why it sends Apple Events. macOS may still ask for Automation permission the first time auc controls Mail, Messages, or another app."
         ))
 
         checks.append(DoctorCheck(
@@ -177,6 +178,16 @@ public struct Doctor {
             message: screenCaptureProbe.passed
                 ? "\(screenCaptureProbe.message)\(screenCaptureProbe.evidencePath.map { " Probe: \($0.path)." } ?? "")"
                 : screenCaptureProbe.message
+        ))
+
+        let contactsTrusted = context.permissionChecker.contactsTrusted
+        checks.append(DoctorCheck(
+            id: "contacts",
+            name: "Contacts permission",
+            status: contactsTrusted ? .passed : .warning,
+            message: contactsTrusted
+                ? "Contacts access is available for recipient lookup."
+                : "Contacts access is optional, but needed to resolve names to phone numbers or email addresses. You can still type exact recipients."
         ))
 
         checks.append(DoctorCheck(

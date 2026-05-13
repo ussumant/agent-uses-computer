@@ -58,17 +58,12 @@ final class FloatingBarWindow: NSPanel {
         let screen = requestedScreen ?? targetScreen()
         guard let screen else { return }
 
-        // Use visibleFrame so the bar sits above the Dock and menu bar.
-        let screenFrame = screen.visibleFrame
         let panelSize = self.frame.size
+        self.setFrame(bottomCenteredFrame(size: panelSize, on: screen), display: true, animate: false)
+    }
 
-        let centeredX = screenFrame.midX - panelSize.width / 2
-        let minX = screenFrame.minX + Self.horizontalMargin
-        let maxX = screenFrame.maxX - panelSize.width - Self.horizontalMargin
-        let x = min(max(centeredX, minX), maxX)
-        let y = screenFrame.minY + Self.bottomMargin
-
-        self.setFrameOrigin(NSPoint(x: x.rounded(), y: y.rounded()))
+    func refreshPlacement() {
+        positionAtBottomCenter(on: targetScreen())
     }
 
     /// Show the bar without stealing focus from the active app.
@@ -89,6 +84,11 @@ final class FloatingBarWindow: NSPanel {
         self.orderOut(nil)
     }
 
+    func closeHost() {
+        orderOut(nil)
+        close()
+    }
+
     /// Toggle visibility.
     func toggle() {
         if self.isVisible {
@@ -107,12 +107,10 @@ final class FloatingBarWindow: NSPanel {
         var newFrame = self.frame
         newFrame.size = fitting
         if let screen = requestedScreen ?? targetScreen() {
-            let screenFrame = screen.visibleFrame
-            let centeredX = screenFrame.midX - fitting.width / 2
-            let minX = screenFrame.minX + Self.horizontalMargin
-            let maxX = screenFrame.maxX - fitting.width - Self.horizontalMargin
-            newFrame.origin.x = min(max(centeredX, minX), maxX).rounded()
-            newFrame.origin.y = (screenFrame.minY + Self.bottomMargin).rounded()
+            newFrame = bottomCenteredFrame(
+                size: fitting,
+                on: screen
+            )
         }
 
         guard shouldApply(frame: newFrame) else { return }
@@ -126,6 +124,7 @@ final class FloatingBarWindow: NSPanel {
         } else {
             self.setFrame(newFrame, display: true, animate: false)
         }
+        contentView?.frame = NSRect(origin: .zero, size: newFrame.size)
     }
 
     /// SwiftUI can change intrinsic size after the state switch animation begins.
@@ -149,6 +148,25 @@ final class FloatingBarWindow: NSPanel {
             abs(newFrame.origin.y - frame.origin.y) > 0.5 ||
             abs(newFrame.size.width - frame.size.width) > 0.5 ||
             abs(newFrame.size.height - frame.size.height) > 0.5
+    }
+
+    private func bottomCenteredFrame(size: CGSize, on screen: NSScreen) -> NSRect {
+        // Horizontal centering must use the full screen frame. `visibleFrame`
+        // shifts when the Dock is pinned to a screen edge, which makes the bar
+        // look visibly off-center even though it is centered in the usable area.
+        let horizontalFrame = screen.frame
+        let verticalFrame = screen.visibleFrame
+        let centeredX = horizontalFrame.midX - size.width / 2
+        let minX = horizontalFrame.minX + Self.horizontalMargin
+        let maxX = horizontalFrame.maxX - size.width - Self.horizontalMargin
+        let x = min(max(centeredX, minX), maxX)
+        let y = verticalFrame.minY + Self.bottomMargin
+        return NSRect(
+            x: x.rounded(),
+            y: y.rounded(),
+            width: size.width.rounded(),
+            height: size.height.rounded()
+        )
     }
 
     private func targetScreen() -> NSScreen? {
@@ -222,6 +240,8 @@ final class FloatingBarWindow: NSPanel {
         return intersection.width * intersection.height
     }
 }
+
+extension FloatingBarWindow: AUCLauncherWindow {}
 
 private extension NSScreen {
     var displayID: CGDirectDisplayID? {

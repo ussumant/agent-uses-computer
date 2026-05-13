@@ -46,11 +46,23 @@ public struct PreparedTask: Identifiable, Equatable {
     }
 
     public var isExecutable: Bool {
-        intentAnalysis?.canExecute ?? true
+        guard let intentAnalysis else { return true }
+        if metadata["riskOverride"] != nil {
+            return intentAnalysis.recommendedAction == .run
+                && intentAnalysis.missingSlots.isEmpty
+                && intentAnalysis.riskLevel != .blocked
+                && !stageLabels.isEmpty
+        }
+        return intentAnalysis.canExecute
     }
 
     public var needsClarification: Bool {
         guard let intentAnalysis else { return false }
+        if metadata["riskOverride"] != nil,
+           intentAnalysis.recommendedAction == .run,
+           intentAnalysis.missingSlots.isEmpty {
+            return false
+        }
         return intentAnalysis.recommendedAction == .clarify
             || intentAnalysis.confidenceBand == .medium
             || !intentAnalysis.missingSlots.isEmpty
@@ -70,6 +82,24 @@ public struct PreparedTask: Identifiable, Equatable {
             safetyWarnings: safetyWarnings,
             stageLabels: stageLabels,
             metadata: metadata,
+            createdAt: createdAt,
+            intentAnalysis: intentAnalysis,
+            executionPlan: executionPlan,
+            clarificationRequest: clarificationRequest
+        )
+    }
+
+    public func withMetadata(_ updates: [String: String]) -> PreparedTask {
+        PreparedTask(
+            id: id,
+            recipeName: recipeName,
+            prompt: prompt,
+            inputSummary: inputSummary,
+            outputPaths: outputPaths,
+            dryRunSummary: dryRunSummary,
+            safetyWarnings: safetyWarnings,
+            stageLabels: stageLabels,
+            metadata: metadata.merging(updates) { _, new in new },
             createdAt: createdAt,
             intentAnalysis: intentAnalysis,
             executionPlan: executionPlan,

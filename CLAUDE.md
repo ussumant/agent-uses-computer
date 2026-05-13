@@ -2,32 +2,74 @@
 
 Project-specific guidance for future coding sessions in this repo.
 
-## Current V1
+## Current Milestone
 
-This repo now implements a native deterministic macOS menu-bar app:
+auc is now being built as a resolver-first Mac launcher, not a recipe-first demo app.
 
-- `cli/` is a SwiftPM package exposing the `AgentCore` library.
-- `app/` is a SwiftUI `MenuBarExtra` app generated from `app/project.yml`.
-- V1 does not depend on Claude Code, Codex, voice, notch UI, or open-ended GUI computer use.
+- `app/` is the SwiftUI macOS product shell: launcher, panel, settings, recent context, proof surfaces.
+- `cli/` is the SwiftPM `AgentCore` package used by the app.
+- `go-planner/` is the milestone planner/executor runtime, invoked with `go run` by the Swift app.
+- `browser-sidecar/` is the Node Playwright sidecar for rendered browser navigation, observation, download, and screenshot tools.
 
-## Read first
+The runtime goal is:
 
-1. `README.md` - runnable setup and demo flow.
-2. `docs/M1_ARCHITECTURE.md` - implemented V1 architecture.
+```text
+messy prompt -> resolver/context -> bounded tool plan -> validated execution -> typed context events -> natural follow-up
+```
+
+## Read First
+
+1. `README.md` - current setup, launcher framing, and milestone flows.
+2. `docs/M1_ARCHITECTURE.md` - original architecture notes; may lag the planner-first branch.
 3. `docs/SAFETY.md` - safety model and path policy.
+4. `go-planner/main.go` - registered tool runtime, canonicalizers, and bounded executor.
+5. `browser-sidecar/browser-agent.mjs` - rendered browser sidecar.
 
-## Core principles
+## Core Principles
 
-- The filesystem is the source of truth. A task is not complete until its verifier passes.
-- Recipes encapsulate task knowledge. Task-specific parsing, execution, and verification live in a recipe.
-- Unsupported prompts are refused before execution.
-- Writes stay under `~/AgentUsesComputer/Outputs/` or `~/AgentUsesComputer/workspace/`.
-- Pressing Return prepares a dry run; the user must click Run to write.
+- auc should feel like Spotlight learned how to finish work.
+- Natural language is primary, but concrete candidates/options are shown when target or intent is ambiguous.
+- Recent context matters: "this file", "it", "those transactions", and "the result" should resolve from typed context before asking for paths.
+- Tools stay generic. Prefer `document.extractText`, `document.queryPdfText`, `document.extractRecords`, and `artifact.writeCsv` over domain-specific bank/finance tools.
+- Browser tools are for discovery/navigation. Once a concrete URL or file path exists, deterministic file/document tools take over.
+- Writes stay under managed outputs/workspaces unless the safety model explicitly allows more.
+- Email and iMessage sends are always confirmation-gated. Draft/ready-to-send is okay; silent send is not.
+- Unknown tools, unsafe paths, risky browser actions, bad downloads, unreadable PDFs, and failed conversions must stop with a clear error or clarification options.
 
-## Build and test
+## Milestone Flows
+
+Local PDF recent context:
+
+```text
+open the latest file in Downloads
+what is this file?
+get the highest vendor
+save those transactions as CSV
+send it to Kinjal
+```
+
+Browser PDF path:
+
+```text
+search for a paper
+choose/resolve a public PDF candidate
+download and verify the PDF
+convert it to DOCX
+draft a share
+```
+
+## Build And Test
 
 ```bash
 cd cli && swift test
+```
+
+```bash
+cd go-planner && go test ./...
+```
+
+```bash
+cd browser-sidecar && npm test
 ```
 
 ```bash
@@ -40,10 +82,11 @@ Regenerate the Xcode project after editing `app/project.yml`:
 cd app && ./generate_project.sh
 ```
 
-## Do not
+## Do Not
 
-- Do not reintroduce Claude Code or Codex as the V1 executor.
+- Do not reintroduce recipe matching as the user-facing router.
+- Do not hardcode the Northstar bank statement or Attention paper as special workflows.
 - Do not put UI logic into `AgentCore`.
 - Do not write outputs into user source folders.
-- Do not claim success without a passing verifier event.
-- Do not add open-ended command execution without a new safety design.
+- Do not claim success without verifier/proof events.
+- Do not add open-ended shell, login, posting, purchases, account settings, or messaging without explicit safety design and confirmation gates.

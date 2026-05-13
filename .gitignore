@@ -6,6 +6,7 @@ Packages/
 *.xcworkspace/xcuserdata/
 DerivedData/
 dist/
+node_modules/
 
 # Xcode
 xcuserdata/

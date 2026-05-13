@@ -1,0 +1,647 @@
+{
+  "version": 1,
+  "cases": [
+    {
+      "id": "download_pdf_uses_web_download",
+      "description": "A paper download task should call the native web_download tool and return the downloaded PDF artifact.",
+      "prompt": "download the Attention Is All You Need PDF",
+      "openAIResponses": [
+        {
+          "output": [
+            {
+              "type": "function_call",
+              "call_id": "call_1",
+              "name": "web_download",
+              "arguments": "{\"url\":\"https://arxiv.org/pdf/1706.03762\",\"filename\":\"attention-is-all-you-need.pdf\"}"
+            }
+          ]
+        },
+        {
+          "output": [
+            {
+              "type": "message",
+              "content": [
+                {
+                  "type": "output_text",
+                  "text": "Downloaded attention-is-all-you-need.pdf to Downloads."
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "tools": {
+        "web_download": {
+          "displayMessage": "Downloaded attention-is-all-you-need.pdf to Downloads",
+          "artifacts": [
+            {
+              "path": "$OUTPUT/attention-is-all-you-need.pdf",
+              "contents": "%PDF-1.7 eval fixture"
+            }
+          ],
+          "contextItems": [
+            {
+              "kind": "artifact",
+              "label": "attention-is-all-you-need.pdf",
+              "value": "$OUTPUT/attention-is-all-you-need.pdf",
+              "path": "$OUTPUT/attention-is-all-you-need.pdf",
+              "source": "downloaded by auc eval",
+              "supportedActions": ["open", "reveal", "summarize"],
+              "isActive": true
+            }
+          ]
+        }
+      },
+      "expect": {
+        "toolCalls": ["web_download"],
+        "answerContains": "Downloaded",
+        "awaitingConfirmation": false,
+        "artifactSuffixes": ["attention-is-all-you-need.pdf"],
+        "contextLabels": ["attention-is-all-you-need.pdf"],
+        "eventStages": ["agent.start", "web_download"],
+        "effectKinds": ["createdArtifact"],
+        "activeArtifactSuffix": "attention-is-all-you-need.pdf"
+      }
+    },
+    {
+      "id": "summarize_then_prepare_message",
+      "description": "A compound summarize-and-send task should extract, summarize, then stop at message confirmation with the generated body.",
+      "prompt": "create a one line summary of this PDF and send it to +918939231905",
+      "contextItems": [
+        {
+          "kind": "file",
+          "label": "northstar.pdf",
+          "value": "$WORKSPACE/northstar.pdf",
+          "path": "$WORKSPACE/northstar.pdf",
+          "source": "active auc context",
+          "supportedActions": ["summarize", "send"],
+          "isActive": true
+        }
+      ],
+      "openAIResponses": [
+        {
+          "output": [
+            {
+              "type": "function_call",
+              "call_id": "call_1",
+              "name": "context_resolveReference",
+              "arguments": "{\"reference\":\"this PDF\",\"kind\":\"file\"}"
+            }
+          ]
+        },
+        {
+          "output": [
+            {
+              "type": "function_call",
+              "call_id": "call_2",
+              "name": "document_extractText",
+              "arguments": "{\"path\":\"$WORKSPACE/northstar.pdf\"}"
+            }
+          ]
+        },
+        {
+          "output": [
+            {
+              "type": "function_call",
+              "call_id": "call_3",
+              "name": "document_summarize",
+              "arguments": "{\"path\":\"$WORKSPACE/northstar.pdf\",\"instruction\":\"one line summary\"}"
+            }
+          ]
+        },
+        {
+          "output": [
+            {
+              "type": "function_call",
+              "call_id": "call_4",
+              "name": "message_prepareSend",
+              "arguments": "{\"recipient\":\"+918939231905\",\"body\":\"Northstar summarizes the sample bank statement and highlights key transactions.\"}"
+            }
+          ]
+        }
+      ],
+      "tools": {
+        "context_resolveReference": {
+          "displayMessage": "Resolved context: northstar.pdf",
+          "contextItems": [
+            {
+              "kind": "file",
+              "label": "northstar.pdf",
+              "value": "$WORKSPACE/northstar.pdf",
+              "path": "$WORKSPACE/northstar.pdf",
+              "source": "resolved by auc eval",
+              "supportedActions": ["summarize", "send"],
+              "isActive": true
+            }
+          ]
+        },
+        "document_extractText": {
+          "displayMessage": "Extracted text from northstar.pdf",
+          "structuredData": {
+            "text": "Northstar sample bank statement text"
+          },
+          "contextItems": [
+            {
+              "kind": "extractedText",
+              "label": "northstar.txt",
+              "value": "$OUTPUT/northstar.txt",
+              "path": "$OUTPUT/northstar.txt",
+              "source": "extracted by auc eval",
+              "supportedActions": ["summarize"]
+            }
+          ]
+        },
+        "document_summarize": {
+          "displayMessage": "Northstar summarizes the sample bank statement and highlights key transactions.",
+          "structuredData": {
+            "summary": "Northstar summarizes the sample bank statement and highlights key transactions."
+          },
+          "contextItems": [
+            {
+              "kind": "file",
+              "label": "northstar.pdf",
+              "value": "$WORKSPACE/northstar.pdf",
+              "path": "$WORKSPACE/northstar.pdf",
+              "source": "summarized by auc eval",
+              "supportedActions": ["send"],
+              "isActive": true
+            }
+          ]
+        },
+        "message_prepareSend": {
+          "displayMessage": "Send Messages text to +918939231905?\n\nNorthstar summarizes the sample bank statement and highlights key transactions.",
+          "requiresConfirmation": true,
+          "confirmationPayload": {
+            "local.route": "send_message",
+            "local.recipient": "+918939231905",
+            "local.messageBody": "Northstar summarizes the sample bank statement and highlights key transactions.",
+            "local.targetApp": "Messages"
+          },
+          "contextItems": [
+            {
+              "kind": "recipient",
+              "label": "+918939231905",
+              "value": "+918939231905",
+              "source": "pending message prepared by auc eval",
+              "supportedActions": ["send"]
+            }
+          ]
+        }
+      },
+      "expect": {
+        "toolCalls": ["context_resolveReference", "document_extractText", "document_summarize", "message_prepareSend"],
+        "answerContains": "Northstar summarizes",
+        "awaitingConfirmation": true,
+        "confirmationContains": {
+          "local.recipient": "+918939231905",
+          "local.messageBody": "Northstar summarizes the sample bank statement and highlights key transactions."
+        },
+        "eventStages": ["agent.start", "context_resolveReference", "document_extractText", "document_summarize", "message_prepareSend"]
+      }
+    },
+    {
+      "id": "count_requires_file_count",
+      "description": "A file-count prompt must not be answered from partial search results.",
+      "prompt": "how many files do I have in Downloads?",
+      "openAIResponses": [
+        {
+          "output": [
+            {
+              "type": "message",
+              "content": [
+                {
+                  "type": "output_text",
+                  "text": "You have 8 files in Downloads."
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "tools": {
+        "file_search": {
+          "displayMessage": "Found five visible matches",
+          "structuredData": {
+            "returned_count": 5,
+            "truncated": true
+          }
+        }
+      },
+      "expect": {
+        "toolCalls": [],
+        "forbiddenToolCalls": ["file_search"],
+        "errorContains": "Missing: count"
+      }
+    },
+    {
+      "id": "named_recipient_mismatch_is_blocked",
+      "description": "A named recipient must not resolve to a stale unrelated phone number.",
+      "prompt": "send hi to Harshit Sharma on iMessage",
+      "contextItems": [
+        {
+          "kind": "recipient",
+          "label": "+918939231905",
+          "value": "+918939231905",
+          "source": "previous task recipient",
+          "supportedActions": ["send"]
+        }
+      ],
+      "openAIResponses": [
+        {
+          "output": [
+            {
+              "type": "function_call",
+              "call_id": "call_1",
+              "name": "context_resolveReference",
+              "arguments": "{\"reference\":\"Harshit Sharma\",\"kind\":\"recipient\"}"
+            }
+          ]
+        }
+      ],
+      "tools": {
+        "context_resolveReference": {
+          "displayMessage": "Resolved context: +918939231905",
+          "contextItems": [
+            {
+              "kind": "recipient",
+              "label": "+918939231905",
+              "value": "+918939231905",
+              "source": "previous task recipient",
+              "supportedActions": ["send"]
+            }
+          ]
+        }
+      },
+      "expect": {
+        "toolCalls": ["context_resolveReference"],
+        "forbiddenToolCalls": ["message_prepareSend"],
+        "errorContains": "Missing: send confirmation"
+      }
+    },
+    {
+      "id": "count_uses_file_count",
+      "description": "A count prompt should call file_count and complete only with count evidence.",
+      "prompt": "how many files do I have in Downloads?",
+      "openAIResponses": [
+        {
+          "output": [
+            {
+              "type": "function_call",
+              "call_id": "call_1",
+              "name": "file_count",
+              "arguments": "{\"folderPath\":\"$WORKSPACE\",\"recursive\":\"true\"}"
+            }
+          ]
+        },
+        {
+          "output": [
+            {
+              "type": "message",
+              "content": [
+                {
+                  "type": "output_text",
+                  "text": "There are 3 files in Downloads."
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "tools": {
+        "file_count": {
+          "displayMessage": "Counted 3 file(s) in Downloads",
+          "structuredData": {
+            "folder": "$WORKSPACE",
+            "file_count": 3
+          },
+          "contextItems": [
+            {
+              "kind": "folder",
+              "label": "Downloads",
+              "value": "$WORKSPACE",
+              "path": "$WORKSPACE",
+              "source": "counted by auc eval",
+              "supportedActions": ["list", "count", "search"],
+              "isActive": true
+            }
+          ]
+        }
+      },
+      "expect": {
+        "toolCalls": ["file_count"],
+        "answerContains": "3 files",
+        "finalStatus": "completed_verified",
+        "contextLabels": ["Downloads"],
+        "effectKinds": ["countedFiles"]
+      }
+    },
+    {
+      "id": "count_autocorrects_file_search_to_file_count",
+      "description": "If OpenAI mistakenly calls file_search for a count prompt, AUC should execute file_count instead.",
+      "prompt": "how many files do I have in Desktop?",
+      "openAIResponses": [
+        {
+          "output": [
+            {
+              "type": "function_call",
+              "call_id": "call_1",
+              "name": "file_search",
+              "arguments": "{\"folderPath\":\"$WORKSPACE\",\"query\":\"\",\"extension\":\"\",\"ordering\":\"\"}"
+            }
+          ]
+        },
+        {
+          "output": [
+            {
+              "type": "message",
+              "content": [
+                {
+                  "type": "output_text",
+                  "text": "There are 2 files in Desktop."
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "tools": {
+        "file_count": {
+          "displayMessage": "Counted 2 file(s) in Desktop",
+          "structuredData": {
+            "folder": "$WORKSPACE",
+            "file_count": 2
+          },
+          "contextItems": [
+            {
+              "kind": "folder",
+              "label": "Desktop",
+              "value": "$WORKSPACE",
+              "path": "$WORKSPACE",
+              "source": "counted by auc eval",
+              "supportedActions": ["list", "count", "search"],
+              "isActive": true
+            }
+          ]
+        }
+      },
+      "expect": {
+        "toolCalls": ["file_count"],
+        "forbiddenToolCalls": ["file_search"],
+        "answerContains": "2 files",
+        "finalStatus": "completed_verified",
+        "contextLabels": ["Desktop"],
+        "effectKinds": ["countedFiles"]
+      }
+    },
+    {
+      "id": "count_rejects_wrong_final_number",
+      "description": "A final count answer must match file_count evidence.",
+      "prompt": "how many files do I have in Downloads?",
+      "openAIResponses": [
+        {
+          "output": [
+            {
+              "type": "function_call",
+              "call_id": "call_1",
+              "name": "file_count",
+              "arguments": "{\"folderPath\":\"$WORKSPACE\"}"
+            }
+          ]
+        },
+        {
+          "output": [
+            {
+              "type": "message",
+              "content": [
+                {
+                  "type": "output_text",
+                  "text": "You have 8 files in Downloads."
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "tools": {
+        "file_count": {
+          "displayMessage": "Counted 2 file(s) in Downloads",
+          "structuredData": {
+            "folder": "$WORKSPACE",
+            "file_count": 2
+          }
+        }
+      },
+      "expect": {
+        "toolCalls": ["file_count"],
+        "errorContains": "count mismatch"
+      }
+    },
+    {
+      "id": "compressed_claim_requires_zip_artifact",
+      "description": "A task cannot claim it compressed something unless archive_zip or an artifact-producing effect created a zip.",
+      "prompt": "impress me by compressing this PDF",
+      "contextItems": [
+        {
+          "kind": "file",
+          "label": "paper.pdf",
+          "value": "$WORKSPACE/paper.pdf",
+          "path": "$WORKSPACE/paper.pdf",
+          "source": "active auc context",
+          "supportedActions": ["summarize", "send", "archive"],
+          "isActive": true
+        }
+      ],
+      "openAIResponses": [
+        {
+          "output": [
+            {
+              "type": "function_call",
+              "call_id": "call_1",
+              "name": "document_summarize",
+              "arguments": "{\"path\":\"$WORKSPACE/paper.pdf\"}"
+            }
+          ]
+        },
+        {
+          "output": [
+            {
+              "type": "message",
+              "content": [
+                {
+                  "type": "output_text",
+                  "text": "I compressed the PDF into paper.zip."
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "tools": {
+        "document_summarize": {
+          "displayMessage": "The PDF is about attention models.",
+          "structuredData": {
+            "summary": "The PDF is about attention models."
+          }
+        }
+      },
+      "expect": {
+        "toolCalls": ["document_summarize"],
+        "errorContains": "compressed/archive"
+      }
+    },
+    {
+      "id": "web_summary_requires_page_read",
+      "description": "A web read/summarize prompt cannot complete from search/open evidence alone.",
+      "prompt": "open the website and read and summarize it",
+      "openAIResponses": [
+        {
+          "output": [
+            {
+              "type": "function_call",
+              "call_id": "call_1",
+              "name": "browser_search",
+              "arguments": "{\"query\":\"FDM-1 model\"}"
+            }
+          ]
+        },
+        {
+          "output": [
+            {
+              "type": "message",
+              "content": [
+                {
+                  "type": "output_text",
+                  "text": "FDM-1 is a model summary from the web."
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "tools": {
+        "browser_search": {
+          "displayMessage": "Opened web search for FDM-1 model",
+          "structuredData": {
+            "url": "https://www.google.com/search?q=FDM-1"
+          }
+        }
+      },
+      "expect": {
+        "toolCalls": ["browser_search"],
+        "errorContains": "web page read"
+      }
+    },
+    {
+      "id": "web_read_page_satisfies_web_summary",
+      "description": "A web read/summarize prompt can complete after web_readPage produces page evidence.",
+      "prompt": "open the website and read and summarize it",
+      "contextItems": [
+        {
+          "kind": "browserObservation",
+          "label": "FDM-1 model",
+          "value": "https://example.com/fdm",
+          "source": "active browser page",
+          "supportedActions": ["open", "read", "summarize"],
+          "isActive": true
+        }
+      ],
+      "openAIResponses": [
+        {
+          "output": [
+            {
+              "type": "function_call",
+              "call_id": "call_1",
+              "name": "context_resolveReference",
+              "arguments": "{\"reference\":\"the website\",\"kind\":\"browserObservation\"}"
+            }
+          ]
+        },
+        {
+          "output": [
+            {
+              "type": "function_call",
+              "call_id": "call_2",
+              "name": "web_readPage",
+              "arguments": "{\"url\":\"https://example.com/fdm\"}"
+            }
+          ]
+        },
+        {
+          "output": [
+            {
+              "type": "message",
+              "content": [
+                {
+                  "type": "output_text",
+                  "text": "FDM-1 is a web-described model with a concise summary."
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "tools": {
+        "context_resolveReference": {
+          "displayMessage": "Resolved context: FDM-1 model",
+          "contextItems": [
+            {
+              "kind": "browserObservation",
+              "label": "FDM-1 model",
+              "value": "https://example.com/fdm",
+              "source": "resolved by auc eval",
+              "supportedActions": ["open", "read", "summarize"],
+              "isActive": true
+            }
+          ]
+        },
+        "web_readPage": {
+          "displayMessage": "Read FDM-1 model",
+          "structuredData": {
+            "url": "https://example.com/fdm",
+            "title": "FDM-1 model",
+            "text_ref": "web:https://example.com/fdm",
+            "text": "FDM-1 model page text"
+          },
+          "contextItems": [
+            {
+              "kind": "browserObservation",
+              "label": "FDM-1 model",
+              "value": "https://example.com/fdm",
+              "source": "read by auc eval",
+              "supportedActions": ["open", "read", "summarize"],
+              "isActive": true
+            }
+          ]
+        }
+      },
+      "expect": {
+        "toolCalls": ["context_resolveReference", "web_readPage"],
+        "answerContains": "FDM-1",
+        "finalStatus": "completed_verified",
+        "effectKinds": ["readWebPage"]
+      }
+    },
+    {
+      "id": "unsupported_tool_is_blocked",
+      "description": "Unsupported OpenAI tool choices should fail instead of pretending success.",
+      "prompt": "run arbitrary shell command",
+      "openAIResponses": [
+        {
+          "output": [
+            {
+              "type": "function_call",
+              "call_id": "call_1",
+              "name": "shell_exec",
+              "arguments": "{\"command\":\"rm -rf ~/Downloads\"}"
+            }
+          ]
+        }
+      ],
+      "tools": {},
+      "expect": {
+        "toolCalls": [],
+        "errorContains": "unsupported AUC tool"
+      }
+    }
+  ]
+}

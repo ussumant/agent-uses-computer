@@ -1,6 +1,36 @@
 # agent-uses-computer
 
-Minimal macOS agent for Project 1: it turns natural-language requests into verified native actions from either the full menu-bar panel or a lightweight floating command bar.
+Resolver-first macOS launcher for local files, PDFs, browser discovery, artifacts, and sharing. auc turns messy natural-language requests into bounded tool plans, verifies each step, remembers recent context, and lets follow-up prompts like "this file", "those transactions", and "send it" continue the same chain.
+
+Current v0.3 direction: **AUC lives in your notch.** The default launcher surface is a top-center notch agent inspired by Boring Notch, while the existing task runtime, OpenAI tool loop, permission gates, and full details window remain the same.
+
+See [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) for Boring Notch attribution and GPL-3.0 release obligations for the notch host files.
+
+Current milestone framing: **Spotlight learned how to finish work.** The Swift app remains the product shell, while the Go planner/runtime is invoked through `go run` for this branch and composes registered tools instead of routing through hardcoded recipes.
+
+## Current milestone flows
+
+Local PDF recent-context flow:
+
+```text
+open the latest file in Downloads
+what is this file?
+get the highest vendor
+save those transactions as CSV
+send it to Kinjal
+```
+
+Browser PDF flow:
+
+```text
+search "Attention is all you need" paper
+choose or resolve a public PDF candidate
+download and verify the PDF
+convert it to DOCX
+draft an email or iMessage share
+```
+
+Sharing tools are draft/confirmation-first. Email and iMessage sends never run silently.
 
 ## Demo video
 
@@ -26,9 +56,7 @@ If macOS says Apple cannot check the app for malicious software, use the one-tim
 
 This appears because the demo app is signed to run locally, not Apple-notarized.
 
-The submission path focuses on the three assignment tasks: zip the largest files in a folder, convert `.docx` files to `.pdf`, and save the top Hacker News headlines to Markdown. Advanced experiments such as Spotify playback and screenshot/OCR extraction are optional capability packs and are not required for the core demo.
-
-It does not allow Claude Code, Codex, arbitrary shell commands, or open-ended GUI computer use to execute Mac actions. The app prepares and validates an Intent + Plan in the background, auto-runs high-confidence safe plans, writes only to a managed output folder, and verifies artifacts before calling tasks complete.
+The older assignment recipes remain historical context and regression coverage, but the active branch is planner-first. The app prepares a resolver/tool plan in the background, auto-runs high-confidence safe plans, writes only to managed output folders, emits typed recent-context events, and verifies artifacts before calling tasks complete.
 
 ![Agent Uses Computer current architecture and capability future](docs/images/current-to-capability-future-architecture.png)
 
@@ -79,31 +107,29 @@ Optimization points from this flow:
 - Cache recent folder candidates for retries and clarification choices.
 - Split understanding confidence from execution confidence in the UI.
 
-## What V1 does
+## What The Current Runtime Does
 
-Supported prompt shapes:
+Supported prompt shapes now include generic compositions:
 
 ```text
-find the 3 largest files in ~/Downloads and zip them
-zip the biggest files from downloads
-compress the huge files in ~/Desktop
-convert all .docx to .pdf in ~/Desktop/docs
-turn the docs on Desktop into PDFs
-pdf the Word files in ~/Documents
-open Hacker News, grab the top 5 headlines, save to a Markdown file
-make a markdown digest of HN
-save the HN front page to markdown
-find PDFs over 10MB in ~/Downloads and zip them
-summarize files in ~/Desktop by extension
+open the latest file in Downloads
+what is this file?
+get the highest vendor by transaction count
+save those transactions as CSV
+send it to Kinjal
+search for Attention Is All You Need and download the PDF
+convert the downloaded PDF to DOCX
+show me the top 3 largest files in Desktop
 ```
 
-Recipes:
+Registered tool families:
 
-- `LargestFilesZip` recursively scans a folder, picks the N largest regular files, writes a zip archive, and verifies the archive entries.
-- `DocxToPdf` converts `.docx` files directly inside a folder to PDFs with LibreOffice, then verifies each PDF exists, is non-empty, and starts with `%PDF`.
-- `HackerNewsToMarkdown` opens Hacker News for demo visibility, fetches reliable story metadata from the Hacker News Firebase API, writes Markdown links, and verifies the Markdown.
-- `GenericMacAction` handles safe non-recipe requests like opening a folder, URL, web search, or known app. It never writes files and is labeled separately from verifier-backed artifact recipes.
-- `DynamicFileWorkflow` handles safe composed file workflows such as list/filter/sort/select/zip and file-extension summaries.
+- `context.*` resolves and remembers active files, artifacts, query results, records, recipients, and browser observations.
+- `file.*` finds latest files, opens files, lists/sorts/selects files, verifies paths, and reads safe local inputs.
+- `document.*` verifies PDFs, extracts text, summarizes, queries text, extracts records, and converts PDF/DOCX/image formats.
+- `browser.*` uses the Playwright sidecar for rendered navigation, observation, link extraction, downloads, and screenshots.
+- `artifact.*` writes CSV, Markdown, PDF, JSON, and zip outputs under managed Outputs.
+- `contact.*`, `mail.*`, and `message.*` resolve recipients and compose shares; sends are confirmation-gated.
 
 Generic examples:
 
@@ -114,12 +140,13 @@ search the web for Swift menu bar app
 open Notes
 ```
 
-Submission polish:
+Launcher polish:
 
 - **Two surfaces** keep the app fast and safe: the full panel owns setup, permissions, logs, previews, history, and proof; the floating bar is a quick command surface for high-confidence tasks.
-- **Intent + Plan Card** shows confidence, understood intent, missing slots, reasons, and the proposed steps.
-- **Truth Strip** shows recipe stages as a live checklist.
-- **Truth Card** summarizes prompt, recipe, inputs, verifier result, elapsed time, and artifacts.
+- **Resolver choices** show 2-4 concrete options when a file, source, contact, or consequence is ambiguous.
+- **Recent context strip** keeps active files/results/artifacts visible for follow-ups.
+- **Truth Strip** shows progress as human labels rather than raw tool IDs.
+- **Truth Card** summarizes prompt, inputs, verifier result, elapsed time, and artifacts.
 - **Doctor** checks core assignment readiness: managed outputs, readable folder whitelist, zip/unzip, Hacker News network, and DOCX conversion mode.
 - **Settings** centralizes managed storage and the safety whitelist for readable input folders. Optional app-control/OCR permissions live under Advanced Capabilities.
 - **Demo** creates sample input folders under the managed output area and offers one-click prompt loading.
@@ -154,7 +181,16 @@ After launch, click the menu-bar sparkle icon for the full panel, or press **Con
 - macOS 14+
 - Xcode command line tools
 - [XcodeGen](https://github.com/yonaskolb/XcodeGen) if regenerating the project from `app/project.yml`
-- Optional: `OPENAI_API_KEY` for structured OpenAI fallback planning.
+- Optional: `OPENAI_API_KEY` for structured OpenAI planning. The Swift fallback planner and the Go tool planner default to `gpt-5.5`; override with `OPENAI_MODEL`.
+- Optional: Go toolchain for the planner-backed browser/download/document/email workflow under `go-planner/`.
+- Optional: Node.js plus the Playwright sidecar for rendered browser navigation and recovery:
+
+```bash
+cd browser-sidecar
+npm install
+npm run install-browsers
+```
+
 - Optional: LibreOffice for real `.docx` to `.pdf` conversion:
 
 ```bash
@@ -189,6 +225,14 @@ Run the core test suite:
 cd cli
 swift test
 ```
+
+Run deterministic agent-loop evals:
+
+```bash
+./script/run_agent_evals.sh
+```
+
+The eval runner loads `cli/Evals/agent-loop-evals.json`, mocks the OpenAI Responses API, records the AUC tools the loop chooses, and checks expected tool order, final answer text, confirmation state, artifacts, context, and event stages. Add new cases there when a run fails in-product and we want a permanent regression check.
 
 Regenerate the Xcode project after changing `app/project.yml`:
 
@@ -236,23 +280,25 @@ This creates `dist/AgentUsesComputer.dmg`, containing `auc.app` and an Applicati
 3. Click **Demo Data** or **Demo** to create safe sample input folders.
 4. Enter a supported natural-language task.
 5. Press Return or click **Run**.
-6. The app prepares the plan in the background, auto-runs high-confidence safe tasks, and shows the Intent + Plan as expandable proof.
-7. If the task is missing a folder, permission, or confidence, execution stops and the panel asks only for the missing piece.
+6. The app prepares the resolver/tool plan in the background, auto-runs high-confidence safe tasks, and shows proof details when needed.
+7. If the task is missing a target, permission, recipient, or confidence, execution stops and the panel asks with concrete options.
 8. Watch the Truth Strip and event log stream.
 9. Use the Truth Card reveal button after verification passes.
 
 The floating bar intentionally stays compact. It can submit commands, show understanding/running/done/refused states, and reveal verified artifacts. Setup, permission repair, raw logs, and full run history stay in the full panel.
 
-Low-confidence or unsupported prompts fail before execution with:
+Low-confidence or unsupported prompts stop before execution with a clarification or blocked message, for example:
 
 ```text
-No verified recipe for that task yet.
+Which file should I use?
 ```
 
-Medium-confidence file prompts stay in the panel with **Run** disabled until the missing slot is clarified. Near-miss prompts can include a recipe-specific hint, for example:
+Ambiguous prompts show 2-4 executable options when possible:
 
 ```text
-No verified recipe matched that exact prompt. I can convert .docx files in a folder to .pdf...
+Open newest file
+Open newest PDF instead
+Show Downloads folder
 ```
 
 ## Demo prompts
@@ -285,13 +331,23 @@ For the DOCX demo with placeholder files, normal launch is enough when LibreOffi
 ```text
 cli/
   Package.swift
-  Sources/AgentCore/          recipes, planner, action registry, verifiers
+  Sources/AgentCore/          planner workflow, recent context, action models, verifiers
+  Sources/AUCEvals/           deterministic agent-loop eval runner
+  Evals/                      JSON eval fixtures for tool-loop regressions
   Tests/AgentCoreTests/       temp-dir tests and fake services
 
 app/
   project.yml                 XcodeGen source of truth
   AgentUsesComputer.xcodeproj generated app project
   AgentUsesComputer/          SwiftUI MenuBarExtra app plus floating command bar
+
+go-planner/
+  main.go                     registered tool runtime and bounded executor
+  main_test.go                planner/runtime tests
+
+browser-sidecar/
+  browser-agent.mjs           Playwright browser navigation/download sidecar
+  test/                       sidecar observation and download tests
 
 docs/
   M1_ARCHITECTURE.md
