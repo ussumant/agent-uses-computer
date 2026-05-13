@@ -2,6 +2,29 @@ import AppKit
 import SceneKit
 import SwiftUI
 
+struct AUCNotchCubeAssetMark: View {
+    var size: CGFloat
+    var opacity: Double = 1
+    var spinDuration: TimeInterval = 30
+
+    @State private var isSpinning = false
+
+    var body: some View {
+        Image("NotchCube")
+            .resizable()
+            .interpolation(.high)
+            .antialiased(true)
+            .scaledToFit()
+            .frame(width: size, height: size)
+            .opacity(opacity)
+            .rotationEffect(.degrees(isSpinning ? 360 : 0))
+            .animation(.linear(duration: spinDuration).repeatForever(autoreverses: false), value: isSpinning)
+            .onAppear {
+                isSpinning = true
+            }
+    }
+}
+
 struct AUCChromeCubeMark: View {
     var size: CGFloat
     var spinDuration: TimeInterval = 32

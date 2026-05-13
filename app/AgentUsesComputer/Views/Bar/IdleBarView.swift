@@ -90,11 +90,13 @@ struct IdleBarView: View {
     }
 
     private var inputIcon: some View {
-        Image(systemName: "magnifyingglass")
-            .font(.system(size: 16, weight: .medium))
-            .foregroundStyle(inputFocused ? DesignTokens.Colors.primaryLight : DesignTokens.Colors.n500)
-            .animation(DesignTokens.AnimationToken.easeFirm, value: inputFocused)
-            .frame(width: 20)
+        AUCNotchCubeAssetMark(
+            size: 22,
+            opacity: inputFocused ? 0.98 : 0.82,
+            spinDuration: 30
+        )
+        .animation(DesignTokens.AnimationToken.easeFirm, value: inputFocused)
+        .frame(width: 22, height: 22)
     }
 
     private var promptField: some View {

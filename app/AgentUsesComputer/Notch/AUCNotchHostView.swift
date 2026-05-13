@@ -329,7 +329,7 @@ struct AUCNotchHostView: View {
     }
 
     private var ambientOrb: some View {
-        AUCChromeCubeMark(size: 18, spinDuration: 42, glowOpacity: 0.16)
+        AUCNotchCubeAssetMark(size: 20, opacity: 0.98)
     }
 
     private var compactStatusIcon: some View {
@@ -346,10 +346,10 @@ struct AUCNotchHostView: View {
             case .needsReview:
                 Image(systemName: "exclamationmark.circle.fill")
             case .understanding, .running:
-                AUCChromeCubeMark(size: 18, spinDuration: 26, glowOpacity: 0.12)
+                AUCNotchCubeAssetMark(size: 20)
             }
         }
-        .frame(width: 18, height: 18)
+        .frame(width: 20, height: 20)
     }
 
     private var compactStatusTitle: String {
@@ -914,9 +914,10 @@ struct AUCNotchHostView: View {
 
     private func scheduleCompletedCollapse() {
         completedCollapseTask = Task { @MainActor in
-            try? await Task.sleep(nanoseconds: 5_000_000_000)
+            try? await Task.sleep(nanoseconds: 10_000_000_000)
             guard !Task.isCancelled else { return }
             if case .done = bar.state, !isHovering, !isFollowUpFocused {
+                bar.dismissCompletionToIdle()
                 isExpanded = false
             }
         }
@@ -938,7 +939,7 @@ struct AUCNotchHostView: View {
 
     private var canFocusFollowUp: Bool {
         if case .done(let summary) = bar.state {
-            return summary.succeeded
+            return summary.succeeded && !bar.shouldAutoDismissCurrentDone
         }
         return false
     }

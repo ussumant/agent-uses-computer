@@ -76,8 +76,8 @@ final class BarStateMachine: ObservableObject {
     private let model: AgentPanelModel
     private var cancellables: Set<AnyCancellable> = []
 
-    /// Auto-dismiss back to minimised after Done state holds for this long.
-    var autoDismissAfter: TimeInterval = 12.0
+    /// Auto-dismiss completion back to idle after Done state holds for this long.
+    var autoDismissAfter: TimeInterval = 10.0
     private var autoDismissTask: Task<Void, Never>?
 
     init(model: AgentPanelModel) {
@@ -165,6 +165,22 @@ final class BarStateMachine: ObservableObject {
         isFollowUpMode = false
         activeTaskThread = nil
         state = .idle
+    }
+
+    var shouldAutoDismissCurrentDone: Bool {
+        guard case .done(let summary) = state else { return false }
+        return shouldAutoDismissDone(summary)
+    }
+
+    func dismissCompletionToIdle() {
+        cancelAutoDismiss()
+        guard case .done = state else { return }
+        model.preparedTask = nil
+        model.events = []
+        model.errorMessage = nil
+        model.runSummary = nil
+        model.extractionPreview = nil
+        transition(to: .idle)
     }
 
     func useSuggestion(from reason: String, fallback originalPrompt: String) {
@@ -421,7 +437,7 @@ final class BarStateMachine: ObservableObject {
         autoDismissTask = Task { @MainActor [weak self] in
             try? await Task.sleep(nanoseconds: UInt64((self?.autoDismissAfter ?? 4.0) * 1_000_000_000))
             guard !Task.isCancelled, let self else { return }
-            if case .done = self.state { self.hide() }
+            self.dismissCompletionToIdle()
         }
     }
 
